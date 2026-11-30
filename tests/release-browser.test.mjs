@@ -28,7 +28,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
           assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
           const layout = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
           assert.ok(layout.scroll <= layout.width + 1, `${path} overflows at ${width}px: ${layout.scroll}`);
-          // MRI/ultrasound mobile layouts intentionally use a fixed bottom bar.
+          // Service landings keep one persistent contact action per channel.
           for (const [selector, href] of [['.floating-call, [data-cta$="_mobile_call"]', 'tel:+966559617558'], ['.floating-whatsapp, [data-cta$="_mobile_whatsapp"]', 'https://wa.me/966559617558']]) {
             const action = page.locator(selector).filter({ visible: true });
             assert.equal(await action.count(), 1, `${path}: one persistent contact action per channel`);
@@ -80,6 +80,42 @@ test('mobile/desktop services, contact actions, real browser login and booking s
         assert.ok((await fallback.getByRole('link', { name: 'تواصل عبر واتساب' }).getAttribute('href')).startsWith('https://wa.me/966559617558'));
       } finally {
         await offlineContext.close();
+      }
+    });
+
+    await t.test('service landing contact routes and price answers work without JavaScript', async () => {
+      const staticContext = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+      try {
+        await staticContext.route('**/*', isolateNetwork);
+        const landing = await staticContext.newPage();
+        for (const [slug, service] of [['3d-4d-ultrasound-riyadh', 'سونار 3D و4D'], ['doppler-duplex-riyadh', 'الدوبلر والدوبلكس']]) {
+          await landing.goto(`${fixture.url}/services/${slug}`, { waitUntil: 'networkidle' });
+          assert.equal(await landing.locator('h1').evaluate(e => getComputedStyle(e).opacity), '1');
+          const heroCall = landing.locator(`[data-cta="hero_${slug}_call"]`);
+          assert.equal(await heroCall.getAttribute('href'), 'tel:+966559617558');
+          assert.equal(await heroCall.isVisible(), true);
+          const mobileMessage = new URL(await landing.locator(`[data-cta="service_${slug}_mobile_whatsapp"]`).getAttribute('href')).searchParams.get('text');
+          assert.ok(mobileMessage.includes(service));
+          assert.ok(mobileMessage.includes('السعر'));
+          const contentOrder = await landing.locator('main').evaluate(e => [e.textContent.indexOf('السعر النهائي'), e.textContent.indexOf('تعرف على الفحص')]);
+          assert.ok(contentOrder[0] >= 0 && contentOrder[0] < contentOrder[1], 'booking answers precede the educational overview');
+          await landing.locator(`a[href="#service-price"]`).click();
+          assert.equal(new URL(landing.url()).hash, '#service-price');
+          assert.equal(await landing.locator('#service-price').count(), 1);
+          const localBooking = landing.locator(`[data-cta="service_${slug}_local_booking"]`);
+          assert.equal(await localBooking.getAttribute('href'), `/contact?service=${slug}#booking-form`);
+        }
+      } finally {
+        await staticContext.close();
+      }
+    });
+
+    await t.test('selected service survives a landing page booking link', async () => {
+      for (const [slug, value] of [['3d-4d-ultrasound-riyadh', 'سونار 3D / 4D'], ['doppler-duplex-riyadh', 'دوبلر']]) {
+        await page.goto(`${fixture.url}/services/${slug}`);
+        await page.locator(`[data-cta="hero_${slug}_booking"]`).click();
+        await page.waitForURL(`${fixture.url}/contact?service=${slug}#booking-form`);
+        assert.equal(await page.locator('#booking-form [name="service"]').inputValue(), value);
       }
     });
 
