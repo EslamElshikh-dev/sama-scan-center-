@@ -7,6 +7,8 @@ import type { ServicePageContent } from "@/components/service-detail-page";
 import { VerifiedServiceDetails } from "@/components/verified-medical-content";
 import { ServiceEditorialNote } from "@/components/service-editorial-note";
 import { ServiceResources } from "@/components/service-resources";
+import { ServicePrice } from "@/components/service-price";
+import { getServicePrice, servicePriceMessage } from "@/lib/service-prices";
 import { openingHours, services, site } from "@/lib/site";
 import styles from "./mri-landing-page.module.css";
 
@@ -21,7 +23,7 @@ export function MriLandingPage({ content }: { content: ServicePageContent }) {
   const { service } = content;
   const url = `${site.siteUrl}/services/${service.slug}`;
   const booking = `/contact?service=${service.slug}#booking-form`;
-  const whatsapp = `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent("مرحبًا سما سكان، أرغب في معرفة سعر فحص الرنين المغناطيسي وأقرب موعد متاح. المنطقة المطلوب تصويرها: ")}`;
+  const whatsapp = `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(servicePriceMessage(service.slug, service.shortTitle))}`;
 
   return (
     <main id="main-content" className={styles.page}>
@@ -48,6 +50,7 @@ export function MriLandingPage({ content }: { content: ServicePageContent }) {
           url,
           provider: { "@id": `${site.siteUrl}/#medical-center` },
           areaServed: { "@type": "City", name: "الرياض" },
+          offers: { "@type": "Offer", price: getServicePrice(service.slug), priceCurrency: "SAR", url },
           subjectOf: { "@id": `${url}#service` },
           availableChannel: {
             "@type": "ServiceChannel",
@@ -83,6 +86,7 @@ export function MriLandingPage({ content }: { content: ServicePageContent }) {
               <p className={styles.eyebrow}><span lang="en" dir="ltr">MRI</span> · الرنين المغناطيسي</p>
               <h1 id="mri-title">رنين مغناطيسي <span>بالرياض</span></h1>
               <p className={styles.lead}>{content.intro}</p>
+              <ServicePrice slug={service.slug} />
               <div className={styles.heroActions}>
                 <a className={`${styles.button} ${styles.callButton}`} href={site.phoneDial} data-cta="hero_mri-riyadh_call">
                   <Icon name="call" width="22" height="22" /><span>اتصل لتأكيد الموعد <b dir="ltr">0559617558</b></span>
@@ -117,7 +121,8 @@ export function MriLandingPage({ content }: { content: ServicePageContent }) {
             <article className={styles.priceCard}>
               <span className={styles.cardIcon}><Icon name="scan" width="25" height="25" /></span>
               <h3>كم سعر الرنين المغناطيسي؟</h3>
-              <p>يختلف السعر حسب المنطقة والبروتوكول والحاجة إلى مادة تباين. اسأل عن تكلفة فحصك وما يشمله قبل تأكيد الحجز.</p>
+              <ServicePrice slug={service.slug} />
+              <p>اذكر المنطقة والبروتوكول وما إذا كان طلب الطبيب يتضمن مادة تباين؛ يؤكد الاستقبال تفاصيل طلبك وما يشمله السعر قبل الموعد.</p>
               <a className={styles.textLink} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_mri-riyadh_price_whatsapp">استفسر عن سعر فحصك <Icon name="arrow" width="17" height="17" /></a>
             </article>
             <article className={styles.bookingCard}>

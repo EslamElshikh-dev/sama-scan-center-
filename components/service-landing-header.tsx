@@ -2,11 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Icon } from "@/components/icons";
+import { ServicePrice } from "@/components/service-price";
+import { servicePriceMessage } from "@/lib/service-prices";
 import { openingHours, site, type Service } from "@/lib/site";
 import styles from "./service-landing.module.css";
 
 function enquiryUrl(service: Service) {
-  return `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(`مرحبًا سما سكان، أريد حجز ${service.shortTitle}. ما السعر وما الذي يشمله، وأقرب موعد متاح؟`)}`;
+  return `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(servicePriceMessage(service.slug, service.shortTitle))}`;
 }
 
 export function ServiceLandingHeader({ service, intro }: { service: Service; intro: string }) {
@@ -26,6 +28,7 @@ export function ServiceLandingHeader({ service, intro }: { service: Service; int
             <p className={styles.eyebrow} lang="en" dir="ltr">{service.english}</p>
             <h1 id="service-title">{service.title}</h1>
             <p className={styles.intro}>{intro}</p>
+            <ServicePrice slug={service.slug} />
             <div className={styles.actions}>
               <a className={styles.call} href={site.phoneDial} data-cta={`hero_${service.slug}_call`}>
                 <Icon name="call" width="22" height="22" /><span>اتصل لتأكيد الموعد <b dir="ltr">0559617558</b></span>

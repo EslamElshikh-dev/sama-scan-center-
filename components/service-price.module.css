@@ -1,0 +1,10 @@
+.price { display: grid; width: fit-content; max-width: 100%; grid-template-columns: auto auto; align-items: center; gap: 3px 18px; margin: 0 0 19px; padding: 13px 17px; color: #154a62; background: #e9f5f8; border: 1px solid #c1dde8; border-radius: 15px; }
+.label { color: #31596d; font-size: .78rem; font-weight: 600; }
+.price strong { white-space: nowrap; color: #125b78; font-size: 1.85rem; font-weight: 800; line-height: 1.4; }
+.price strong span { font-size: .84rem; font-weight: 600; }
+.price small { grid-column: 1 / -1; max-width: 440px; color: #426272; font-size: .69rem; line-height: 1.9; }
+@media (max-width: 380px) {
+  .price { width: 100%; padding: 11px 13px; gap: 3px 10px; }
+  .label { font-size: .73rem; }
+  .price strong { font-size: 1.65rem; }
+}

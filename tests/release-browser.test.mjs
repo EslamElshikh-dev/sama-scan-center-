@@ -17,6 +17,12 @@ test('mobile/desktop services, contact actions, real browser login and booking s
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    const publishedPrices = {
+      '/services/mri-riyadh': 600,
+      '/services/ultrasound-riyadh': 190,
+      '/services/3d-4d-ultrasound-riyadh': 250,
+      '/services/doppler-duplex-riyadh': 250,
+    };
     const paths = ['/', '/services', '/services/mri-riyadh', '/services/ultrasound-riyadh', '/services/doppler-duplex-riyadh', '/services/3d-4d-ultrasound-riyadh', '/contact'];
     for (const width of [320, 390, 768, 1440]) {
       await t.test(`service and booking pages at ${width}px`, async () => {
@@ -26,6 +32,15 @@ test('mobile/desktop services, contact actions, real browser login and booking s
           assert.equal(response.status(), 200, path);
           assert.equal(await page.locator('h1').count(), 1, path);
           assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+          if (publishedPrices[path]) {
+            const heroPrice = page.locator('section').filter({ has: page.locator('h1') }).locator('[data-service-price]');
+            assert.equal(await heroPrice.getAttribute('data-price-amount'), String(publishedPrices[path]), `${path}: correct confirmed price in first section`);
+            assert.match(await heroPrice.innerText(), /ريال/);
+            const schemas = (await page.locator('main script[type="application/ld+json"]').allTextContents()).flatMap(text => JSON.parse(text));
+            const service = schemas.find(node => node['@type'] === 'Service');
+            assert.equal(service.offers.price, publishedPrices[path], `${path}: structured and displayed prices agree`);
+            assert.equal(service.offers.priceCurrency, 'SAR');
+          }
           const layout = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
           assert.ok(layout.scroll <= layout.width + 1, `${path} overflows at ${width}px: ${layout.scroll}`);
           // Service landings keep one persistent contact action per channel.
