@@ -5,10 +5,10 @@ import { ServiceEditorialNote } from "@/components/service-editorial-note";
 import { CtaSection } from "@/components/cta-section";
 import { Icon } from "@/components/icons";
 import { JsonLd } from "@/components/json-ld";
-import { PageHero } from "@/components/page-hero";
-import { ContactFirstActions } from "@/components/contact-first-actions";
+import { ServiceLandingHeader, ServiceMobileActions } from "@/components/service-landing-header";
+import styles from "./service-landing.module.css";
 import { blogPosts } from "@/lib/blog";
-import { services, site, type Service } from "@/lib/site";
+import { openingHours, services, site, type Service } from "@/lib/site";
 
 export type ServiceFaq = { question: string; answer: string };
 
@@ -33,6 +33,17 @@ export type ServicePageContent = {
 
 export function ServiceDetailPage({ content }: { content: ServicePageContent }) {
   const { service } = content;
+  const faqs = [
+    {
+      question: `كم سعر ${service.shortTitle} في سما سكان؟`,
+      answer: "يؤكد الاستقبال السعر النهائي بحسب اسم الفحص والمنطقة المطلوبة في إحالتك. اسأل عن السعر وما يشمله من صور وتقرير، وانطباق التأمين أو برنامج الخصم إن وجد، قبل تثبيت الموعد.",
+    },
+    {
+      question: "ما أوقات استقبال المركز وكيف أؤكد الموعد؟",
+      answer: `${openingHours.weekdaysLabel}، ${openingHours.display}. الجمعة مغلق. اتصل على ${site.phoneDisplay} أو تواصل عبر واتساب لتأكيد الفحص والموعد والتحضير قبل الحضور.`,
+    },
+    ...content.faqs,
+  ];
   const serviceWhatsapp = `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(`مرحبًا سما سكان، كم سعر فحص ${service.shortTitle} وما أقرب موعد متاح؟`)}`;
   const related = services.filter((item) => item.slug !== service.slug).slice(0, 3);
   const relatedArticles = blogPosts
@@ -40,7 +51,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
     .slice(0, 3);
 
   return (
-    <main id="main-content">
+    <main id="main-content" className={styles.page}>
       <JsonLd
         data={[
           {
@@ -72,7 +83,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
             subjectOf: { "@id": `${site.siteUrl}/services/${service.slug}#service` },
             availableChannel: {
               "@type": "ServiceChannel",
-              serviceUrl: `${site.siteUrl}/contact`,
+              serviceUrl: `${site.siteUrl}/contact?service=${service.slug}#booking-form`,
               servicePhone: {
                 "@type": "ContactPoint",
                 telephone: site.phoneE164,
@@ -84,7 +95,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
           {
             "@context": "https://schema.org",
             "@type": "FAQPage",
-            mainEntity: content.faqs.map((item) => ({
+            mainEntity: faqs.map((item) => ({
               "@type": "Question",
               name: item.question,
               acceptedAnswer: { "@type": "Answer", text: item.answer },
@@ -93,17 +104,70 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
         ]}
       />
 
-      <PageHero
-        eyebrow={`${service.english} · مركز سما سكان`}
-        title={service.title}
-        description={content.intro}
-        breadcrumbs={[
-          { label: "خدمات الأشعة", href: "/services" },
-          { label: service.shortTitle, href: `/services/${service.slug}` },
-        ]}
-      >
-        <ContactFirstActions service={service.shortTitle} slug={service.slug} />
-      </PageHero>
+      <ServiceLandingHeader service={service} intro={content.intro} />
+
+      <section id="service-price" className="section service-booking-info" aria-labelledby="booking-info-heading">
+        <div className="container">
+          <div className="section-head centered">
+            <span className="eyebrow">معلومات عملية قبل الموعد</span>
+            <h2 id="booking-info-heading">سعر {service.shortTitle} والموعد قبل الزيارة</h2>
+            <p>هذه التفاصيل تُؤكَّد حسب اسم الفحص والبروتوكول الوارد في طلب الطبيب.</p>
+          </div>
+          <div className="booking-info-grid">
+            <article>
+              <span>01</span>
+              <h3>كم سعر الفحص وما الذي يشمله؟</h3>
+              <p>اطلب السعر النهائي للفحص المكتوب في إحالتك، وما يشمله من صور وتقرير. اذكر جهة التأمين أو برنامج الخصم إن وجد لتأكيد انطباقه قبل تثبيت الموعد.</p>
+              <a className="text-link" href={serviceWhatsapp} target="_blank" rel="noopener noreferrer" data-cta={`service_${service.slug}_price_whatsapp`}>اسأل عن سعر فحصك <Icon name="arrow" width="17" height="17" /></a>
+            </article>
+            <article>
+              <span>02</span>
+              <h3>حجز {service.shortTitle}</h3>
+              <p>أرسل اسم {service.shortTitle} والمنطقة المطلوب تصويرها كما وردا في الإحالة لتأكيد التوفر والموعد. نموذج الحجز يحفظ الطلب ويصدر رقم متابعة؛ الموعد ينتظر تأكيد الاستقبال.</p>
+            </article>
+            <article>
+              <span>03</span>
+              <h3>مدة الموعد والتحضير</h3>
+              <p>تختلف المدة والتعليمات باختلاف المنطقة والبروتوكول؛ يوضحها فريق المركز عند الحجز بدل إعطاء مدة عامة غير دقيقة.</p>
+            </article>
+            <article>
+              <span>04</span>
+              <h3>الصور والتقرير</h3>
+              <p>أكد عند الحجز طريقة ووقت استلام الصور والتقرير حسب نوع الفحص، ثم راجع النتيجة مع الطبيب صاحب الإحالة.</p>
+            </article>
+          </div>
+          <div className="booking-info-actions">
+            <a className="button" href={serviceWhatsapp} target="_blank" rel="noopener noreferrer" data-cta={`service_${service.slug}_booking_info_whatsapp`}>
+              <Icon name="whatsapp" width="19" height="19" /> أرسل طلب الفحص
+            </a>
+            <a className="button button-secondary" href={site.phoneDial} data-cta={`service_${service.slug}_booking_info_call`}>
+              <Icon name="call" width="18" height="18" /> اتصل لتأكيد التفاصيل
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section id="service-faq" className="section faq-section" aria-labelledby="service-faq-heading">
+        <div className="container faq-grid">
+          <div className="section-head">
+            <span className="eyebrow">قبل الحجز</span>
+            <h2 id="service-faq-heading">أسئلة شائعة عن {service.shortTitle}</h2>
+            <p>
+              اتصل بالمركز للحصول على تعليمات تخص فحصك بدل الاعتماد على
+              المعلومات العامة وحدها.
+            </p>
+          </div>
+          <div className="faq-list">
+            {faqs.map((item, index) => (
+              <details key={item.question} open={index === 0}>
+                <summary>{item.question}<span>+</span></summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <ServiceEditorialNote service={service} />
 
       <section className="section service-overview">
@@ -164,47 +228,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
       </section>
 
       <VerifiedServiceDetails slug={service.slug}/>
-      <section className="section service-booking-info" aria-labelledby="booking-info-heading">
-        <div className="container">
-          <div className="section-head centered">
-            <span className="eyebrow">معلومات عملية قبل الموعد</span>
-            <h2 id="booking-info-heading">الحجز وإجراء الفحص في سما سكان</h2>
-            <p>هذه التفاصيل تُؤكَّد حسب اسم الفحص والبروتوكول الوارد في طلب الطبيب.</p>
-          </div>
-          <div className="booking-info-grid">
-            <article>
-              <span>01</span>
-              <h3>طلب الحجز وتأكيد التوفر</h3>
-              <p>أرسل اسم {service.shortTitle} والمنطقة المطلوب تصويرها كما وردا في الإحالة لتأكيد التوفر والموعد. نموذج الحجز يحفظ الطلب ويصدر رقم متابعة؛ الموعد ينتظر تأكيد الاستقبال.</p>
-            </article>
-            <article>
-              <span>02</span>
-              <h3>مدة الموعد والتحضير</h3>
-              <p>تختلف المدة والتعليمات باختلاف المنطقة والبروتوكول؛ يوضحها فريق المركز عند الحجز بدل إعطاء مدة عامة غير دقيقة.</p>
-            </article>
-            <article>
-              <span>03</span>
-              <h3>الصور والتقرير</h3>
-              <p>أكد عند الحجز طريقة ووقت استلام الصور والتقرير حسب نوع الفحص، ثم راجع النتيجة مع الطبيب صاحب الإحالة.</p>
-            </article>
-            <article>
-              <span>04</span>
-              <h3>السعر والتغطية</h3>
-              <p>اذكر جهة التأمين أو برنامج الخصم إن وجد، واسأل عن السعر وما يشمله قبل تثبيت الموعد.</p>
-            </article>
-          </div>
-          <div className="booking-info-actions">
-            <a className="button" href={serviceWhatsapp} target="_blank" rel="noopener noreferrer" data-cta={`service_${service.slug}_booking_info_whatsapp`}>
-              <Icon name="whatsapp" width="19" height="19" /> أرسل طلب الفحص
-            </a>
-            <a className="button button-secondary" href={site.phoneDial} data-cta={`service_${service.slug}_booking_info_call`}>
-              <Icon name="call" width="18" height="18" /> اتصل لتأكيد التفاصيل
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section className="section service-local-section" aria-labelledby="service-local-heading">
+      <section id="service-location" className="section service-local-section" aria-labelledby="service-local-heading">
         <div className="container service-local-card">
           <div className="section-head">
             <span className="eyebrow">حي المربع · وسط الرياض</span>
@@ -229,7 +253,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
             <a className="button" href={site.directions} target="_blank" rel="noopener noreferrer" data-cta={`service_${service.slug}_local_directions`}>
               <Icon name="map" width="19" height="19" /> افتح الاتجاهات
             </a>
-            <Link className="button button-secondary" href="/contact" data-cta={`service_${service.slug}_local_booking`}>
+            <Link className="button button-secondary" href={`/contact?service=${service.slug}#booking-form`} data-cta={`service_${service.slug}_local_booking`}>
               تواصل وحجز <Icon name="arrow" width="18" height="18" />
             </Link>
           </div>
@@ -291,7 +315,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
         </div>
       </section>
 
-      <section className="section preparation-section" aria-labelledby="preparation-heading">
+      <section id="service-preparation" className="section preparation-section" aria-labelledby="preparation-heading">
         <div className="container">
           <div className="section-head centered">
             <span className="eyebrow">الاستعداد للموعد</span>
@@ -316,27 +340,6 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
               <h3>{content.safetyTitle}</h3>
               <p>{content.safetyText}</p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section faq-section" aria-labelledby="service-faq-heading">
-        <div className="container faq-grid">
-          <div className="section-head">
-            <span className="eyebrow">قبل الحجز</span>
-            <h2 id="service-faq-heading">أسئلة شائعة عن {service.shortTitle}</h2>
-            <p>
-              اتصل بالمركز للحصول على تعليمات تخص فحصك بدل الاعتماد على
-              المعلومات العامة وحدها.
-            </p>
-          </div>
-          <div className="faq-list">
-            {content.faqs.map((item, index) => (
-              <details key={item.question} open={index === 0}>
-                <summary>{item.question}<span>+</span></summary>
-                <p>{item.answer}</p>
-              </details>
-            ))}
           </div>
         </div>
       </section>
@@ -393,6 +396,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
         bookingHref={`/contact?service=${service.slug}#booking-form`}
         whatsappHref={serviceWhatsapp}
       />
+      <ServiceMobileActions service={service} />
     </main>
   );
 }

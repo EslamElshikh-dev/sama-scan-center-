@@ -80,7 +80,7 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
           <div className={styles.heroGrid}>
             <div className={styles.heroCopy}>
               <span className={styles.locationTag}><Icon name="map" width="17" height="17" /> سما سكان · حي المربع، الرياض</span>
-              <p className={styles.eyebrow}><span lang="en" dir="ltr">Ultrasound</span> · الموجات فوق الصوتية</p>
+              <p className={styles.eyebrow}><span lang="en" dir="ltr">Ultrasound</span> · الموجات فوق الصوتية والأشعة التلفزيونية</p>
               <h1 id="ultrasound-title">فحص سونار <span>بالرياض</span></h1>
               <p className={styles.lead}>{content.intro}</p>
               <div className={styles.heroActions}>

@@ -17,7 +17,7 @@ export function PageHero({
   return (
     <section className="page-hero">
       <div className="page-hero-grid" aria-hidden="true" />
-      <div className="container page-hero-inner reveal">
+      <div className="container page-hero-inner">
         <Breadcrumbs items={breadcrumbs} />
         <span className="eyebrow eyebrow-light">{eyebrow}</span>
         <h1>{title}</h1>
