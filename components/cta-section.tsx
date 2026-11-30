@@ -6,10 +6,14 @@ export function CtaSection({
   title = "هل لديك طلب فحص أو إحالة طبية؟",
   text = "تواصل مع مركز سما سكان لتأكيد توفر الفحص، تعليمات التحضير والموعد المناسب قبل الحضور.",
   primaryLabel = "تواصل واتساب",
+  bookingHref = "/contact#booking-form",
+  whatsappHref = site.whatsapp,
 }: {
   title?: string;
   text?: string;
   primaryLabel?: string;
+  bookingHref?: string;
+  whatsappHref?: string;
 }) {
   return (
     <section className="cta-section" aria-labelledby="cta-heading">
@@ -20,10 +24,10 @@ export function CtaSection({
           <p>{text}</p>
         </div>
         <div className="button-row">
-          <Link className="button button-light" href="/contact#booking-form" data-cta="section_booking">طلب حجز فحص <Icon name="arrow" width="18" height="18" /></Link>
+          <Link className="button button-light" href={bookingHref} data-cta="section_booking">طلب حجز فحص <Icon name="arrow" width="18" height="18" /></Link>
           <a
             className="button button-light"
-            href={site.whatsapp}
+            href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
             data-cta="section_whatsapp"
