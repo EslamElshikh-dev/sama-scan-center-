@@ -390,6 +390,8 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
       <CtaSection
         title={`احجز أو استفسر عن ${service.shortTitle}`}
         text="أرسل اسم الفحص كما هو مكتوب في الطلب الطبي لتأكيد توفره وتعليمات التحضير والموعد المناسب."
+        bookingHref={`/contact?service=${service.slug}#booking-form`}
+        whatsappHref={serviceWhatsapp}
       />
     </main>
   );
