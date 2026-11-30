@@ -6,6 +6,8 @@ import { CtaSection } from "@/components/cta-section";
 import { Icon } from "@/components/icons";
 import { JsonLd } from "@/components/json-ld";
 import { ServiceLandingHeader, ServiceMobileActions } from "@/components/service-landing-header";
+import { ServicePrice } from "@/components/service-price";
+import { getServicePrice, servicePriceAnswer, servicePriceMessage } from "@/lib/service-prices";
 import styles from "./service-landing.module.css";
 import { blogPosts } from "@/lib/blog";
 import { openingHours, services, site, type Service } from "@/lib/site";
@@ -36,7 +38,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
   const faqs = [
     {
       question: `كم سعر ${service.shortTitle} في سما سكان؟`,
-      answer: "يؤكد الاستقبال السعر النهائي بحسب اسم الفحص والمنطقة المطلوبة في إحالتك. اسأل عن السعر وما يشمله من صور وتقرير، وانطباق التأمين أو برنامج الخصم إن وجد، قبل تثبيت الموعد.",
+      answer: servicePriceAnswer(service.slug, service.shortTitle),
     },
     {
       question: "ما أوقات استقبال المركز وكيف أؤكد الموعد؟",
@@ -44,7 +46,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
     },
     ...content.faqs,
   ];
-  const serviceWhatsapp = `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(`مرحبًا سما سكان، كم سعر فحص ${service.shortTitle} وما أقرب موعد متاح؟`)}`;
+  const serviceWhatsapp = `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(servicePriceMessage(service.slug, service.shortTitle))}`;
   const related = services.filter((item) => item.slug !== service.slug).slice(0, 3);
   const relatedArticles = blogPosts
     .filter((post) => post.relatedServices.includes(service.slug))
@@ -80,6 +82,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
               "@type": "City",
               name: "الرياض",
             },
+            offers: { "@type": "Offer", price: getServicePrice(service.slug), priceCurrency: "SAR", url: `${site.siteUrl}/services/${service.slug}` },
             subjectOf: { "@id": `${site.siteUrl}/services/${service.slug}#service` },
             availableChannel: {
               "@type": "ServiceChannel",
@@ -117,6 +120,7 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
             <article>
               <span>01</span>
               <h3>كم سعر الفحص وما الذي يشمله؟</h3>
+              <ServicePrice slug={service.slug} />
               <p>اطلب السعر النهائي للفحص المكتوب في إحالتك، وما يشمله من صور وتقرير. اذكر جهة التأمين أو برنامج الخصم إن وجد لتأكيد انطباقه قبل تثبيت الموعد.</p>
               <a className="text-link" href={serviceWhatsapp} target="_blank" rel="noopener noreferrer" data-cta={`service_${service.slug}_price_whatsapp`}>اسأل عن سعر فحصك <Icon name="arrow" width="17" height="17" /></a>
             </article>
