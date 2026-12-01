@@ -1,4 +1,5 @@
 .editorial{padding:28px 0;background:#f0f7fc;border-block:1px solid #dceaf5;color:#36566f}
+.editorial :global(.eyebrow){color:#185c78}
 .editorialInner{display:flex;align-items:center;justify-content:space-between;gap:28px}
 .editorialInner p{margin:4px 0;font-size:.88rem;line-height:1.9}
 .editorialInner a{color:#075da8;text-decoration:underline;text-underline-offset:4px}

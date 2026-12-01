@@ -1498,7 +1498,7 @@ p {
   height: 30px;
   flex: 0 0 auto;
   place-items: center;
-  color: var(--teal-700);
+  color: #185c78;
   background: var(--mint-50);
   border-radius: 50%;
   transition: transform 180ms ease;
@@ -1730,7 +1730,7 @@ p {
 }
 
 .floating-whatsapp {
-  background: #16a765;
+  background: #137840;
 }
 
 .reveal {
@@ -2225,7 +2225,7 @@ body {
 }
 
 .brand-copy small {
-  color: #5c7c8b;
+  color: #4b6674;
   font-size: 0.62rem;
 }
 
@@ -3745,7 +3745,7 @@ body {
 
 .booking-info-grid article > span,
 .editorial-list article > span {
-  color: var(--brand-blue);
+  color: #185c78;
   font: 900 0.78rem/1 Arial, sans-serif;
   letter-spacing: 0.12em;
 }

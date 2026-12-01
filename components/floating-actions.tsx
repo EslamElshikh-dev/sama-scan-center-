@@ -7,7 +7,7 @@ export function FloatingActions({ english = false }: { english?: boolean }) {
       <a
         className="floating-button floating-call"
         href={site.phoneDial}
-        aria-label={english ? `Call Sama Scan on ${site.phoneDisplay}` : `اتصل بمركز سما سكان على ${site.phoneDisplay}`}
+        aria-label={english ? `Call Sama Scan on ${site.phoneDisplay}` : `اتصال بمركز سما سكان على ${site.phoneDisplay}`}
         data-cta="floating_call"
       >
         <Icon name="call" width="25" height="25" />
