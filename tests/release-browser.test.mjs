@@ -155,7 +155,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
         await choicePage.waitForURL(`${fixture.url}/contact?service=3d-4d-ultrasound-riyadh#booking-form`);
         assert.equal(await choicePage.locator('#booking-form [name="service"]').inputValue(), 'سونار 3D / 4D');
         const fallbackMessage = new URL(await choicePage.locator('[data-cta="booking_fallback_whatsapp"]').getAttribute('href')).searchParams.get('text');
-        assert.match(fallbackMessage, /سونار 3D و4D/);
+        assert.match(fallbackMessage, /سونار 3D \/ 4D/);
         assert.match(fallbackMessage, /250 ريال/);
       } finally {
         await choiceContext.close();
