@@ -1,0 +1,2 @@
+.selectedPrice { grid-column: 1 / -1; }
+.selectedPrice > div { width: 100%; margin-bottom: 0; }

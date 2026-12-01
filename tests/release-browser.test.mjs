@@ -93,6 +93,9 @@ test('mobile/desktop services, contact actions, real browser login and booking s
         assert.equal(await offlinePage.locator('#booking-form button[type="submit"]').isDisabled(), true);
         assert.equal(await fallback.getByRole('link', { name: 'اتصل بالاستقبال' }).getAttribute('href'), 'tel:+966559617558');
         assert.ok((await fallback.getByRole('link', { name: 'تواصل عبر واتساب' }).getAttribute('href')).startsWith('https://wa.me/966559617558'));
+        const fallbackMessage = new URL(await fallback.getByRole('link', { name: 'تواصل عبر واتساب' }).getAttribute('href')).searchParams.get('text');
+        assert.match(fallbackMessage, /سونار/);
+        assert.match(fallbackMessage, /190 ريال/);
       } finally {
         await offlineContext.close();
       }
@@ -134,6 +137,39 @@ test('mobile/desktop services, contact actions, real browser login and booking s
       }
     });
 
+    await t.test('directory prices and contact links preserve the selected examination', async () => {
+      const choices = [
+        ['mri-riyadh', 'رنين مغناطيسي', '600'],
+        ['ultrasound-riyadh', 'سونار', '190'],
+        ['doppler-duplex-riyadh', 'دوبلر', '250'],
+        ['3d-4d-ultrasound-riyadh', 'سونار 3D / 4D', '250'],
+      ];
+      for (const [slug, exam, price] of choices) {
+        await page.goto(fixture.url + '/services');
+        const card = page.locator(`article[data-service-slug="${slug}"]`);
+        assert.equal(await card.locator('[data-service-price]').getAttribute('data-price-amount'), price);
+        assert.equal(await card.locator(`[data-cta="directory_${slug}_call"]`).getAttribute('href'), 'tel:+966559617558');
+        const message = new URL(await card.locator(`[data-cta="directory_${slug}_whatsapp"]`).getAttribute('href')).searchParams.get('text');
+        assert.ok(message.includes(`${price} ريال`));
+        await card.locator(`[data-cta="directory_${slug}_booking"]`).click();
+        await page.waitForURL(`${fixture.url}/contact?service=${slug}#booking-form`);
+        assert.equal(await page.locator('#booking-form [name="service"]').inputValue(), exam);
+        assert.equal(await page.locator('#booking-selected-price [data-price-amount]').getAttribute('data-price-amount'), price);
+        for (const selector of ['[data-cta="hero_center_whatsapp"]', '[data-cta="contact_whatsapp"]']) {
+          const text = new URL(await page.locator(selector).getAttribute('href')).searchParams.get('text');
+          assert.ok(text.includes(`${price} ريال`));
+          assert.equal(text, message);
+        }
+      }
+      await page.locator('#booking-form [name="service"]').selectOption('سونار');
+      assert.equal(await page.locator('#booking-selected-price [data-price-amount]').getAttribute('data-price-amount'), '190');
+      for (const query of ['service=unknown', 'service=mri-riyadh&service=ultrasound-riyadh']) {
+        await page.goto(`${fixture.url}/contact?${query}`);
+        assert.equal(await page.locator('#booking-form [name="service"]').inputValue(), '');
+        assert.equal(await page.locator('.page-hero [data-service-price]').count(), 0);
+      }
+    });
+
     // Real browser form -> Next -> original Edge handler -> disposable SQL.
     await page.goto(fixture.url + '/contact');
     const footer = page.locator('.site-footer');
@@ -157,6 +193,9 @@ test('mobile/desktop services, contact actions, real browser login and booking s
     await page.locator('.booking-error').waitFor();
     await page.locator('.booking-fallback [data-cta="booking_error_call"]').waitFor();
     await page.locator('.booking-fallback [data-cta="booking_fallback_whatsapp"]').waitFor();
+    const retryMessage = new URL(await page.locator('[data-cta="booking_fallback_whatsapp"]').getAttribute('href')).searchParams.get('text');
+    assert.match(retryMessage, /سونار/);
+    assert.match(retryMessage, /190 ريال/);
     await page.getByRole('button', { name: 'إرسال طلب الحجز', exact: true }).click();
     await page.getByRole('heading', { name: 'وصل طلبك إلى الاستقبال' }).waitFor();
     const records = await fixture.db.query('select count(*)::int as count from samascan_crm.inquiries');

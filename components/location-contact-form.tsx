@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Icon } from "@/components/icons";
+import { ServicePrice } from "@/components/service-price";
+import { serviceWhatsappUrl } from "@/lib/service-prices";
 import { getSessionAttribution, sendAnalyticsEvent } from "@/lib/attribution";
 import { site } from "@/lib/site";
+import styles from "./location-contact-form.module.css";
 
 const bookingServices = [
   { slug: "mri-riyadh", exam: "رنين مغناطيسي" },
@@ -25,6 +28,9 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
+  const [selectedExam, setSelectedExam] = useState(bookingServices.find(s => s.slug === initialService)?.exam ?? "");
+  const selectedService = bookingServices.find(s => s.exam === selectedExam);
+  const fallbackWhatsapp = selectedService ? serviceWhatsappUrl(selectedService.slug, selectedService.exam, site.phoneE164) : site.whatsapp;
   const today = useSyncExternalStore(subscribeDay, dayInRiyadh, () => "");
   const ready = Boolean(today);
   const maxDay = new Date(`${today || "2026-01-01"}T12:00:00Z`);
@@ -95,9 +101,10 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
       <div className="location-form-fields">
         <label><span>الاسم</span><input type="text" name="name" autoComplete="name" placeholder="اسم مقدم الطلب" minLength={2} maxLength={100} required /></label>
         <label><span>رقم الجوال للتواصل</span><input type="tel" name="phone" autoComplete="tel" inputMode="tel" maxLength={25} placeholder="05xxxxxxxx" dir="ltr" required /></label>
-        <label><span>الفحص المطلوب</span><select name="service" aria-label="الفحص المطلوب" defaultValue={bookingServices.find(s => s.slug === initialService)?.exam || ""} required>
+        <label><span>الفحص المطلوب</span><select name="service" aria-label="الفحص المطلوب" value={selectedExam} onChange={event => setSelectedExam(event.target.value)} aria-describedby={selectedService ? "booking-selected-price" : undefined} required>
           <option value="" disabled>اختر الفحص</option>{bookingServices.map(s => <option key={s.slug} value={s.exam}>{s.exam}</option>)}
         </select></label>
+        {selectedService ? <div className={styles.selectedPrice} id="booking-selected-price" aria-live="polite"><ServicePrice slug={selectedService.slug} /></div> : null}
         <div className="booking-preferences">
           <label><span>اليوم المفضل</span><input type="date" name="date" min={today || undefined} max={today ? maxDay.toISOString().slice(0, 10) : undefined} required /></label>
           <label><span>الفترة المفضلة</span><select name="period" aria-label="الفترة المفضلة" defaultValue="" required><option value="" disabled>اختر الفترة</option>{Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -114,7 +121,7 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
         <p>تقدر تنسّق موعدك مباشرة مع الاستقبال.</p>
         <div className="button-row">
           <a className="button button-secondary" href={site.phoneDial} data-cta={error ? "booking_error_call" : "booking_fallback_call"}>اتصل بالاستقبال</a>
-          <a className="button button-secondary" href={site.whatsapp} target="_blank" rel="noopener noreferrer" data-cta="booking_fallback_whatsapp">تواصل عبر واتساب</a>
+          <a className="button button-secondary" href={fallbackWhatsapp} target="_blank" rel="noopener noreferrer" data-cta="booking_fallback_whatsapp">تواصل عبر واتساب</a>
         </div>
       </div>
     )}

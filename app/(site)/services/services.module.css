@@ -8,6 +8,12 @@
   justify-content: center;
 }
 
+.whatsapp { color: white; background: #137840; border-color: #137840; }
+.whatsapp:hover { color: white; background: #0f6535; border-color: #0f6535; }
+.contactRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.contactRow a { padding-inline: 11px; font-size: .77rem; }
+.details { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 44px; color: #125b78; font-size: .8rem; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
 @media (max-width: 760px) {
   .actions {
     grid-column: 1 / -1;
