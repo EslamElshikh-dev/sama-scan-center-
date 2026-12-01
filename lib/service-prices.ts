@@ -26,3 +26,37 @@ export function servicePriceMessage(slug: string, title: string): string {
 export function serviceWhatsappUrl(slug: string, title: string, phoneE164: string): string {
   return `https://wa.me/${phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(servicePriceMessage(slug, title))}`;
 }
+
+const enquiryServices = [
+  { slug: "mri-riyadh", title: "الرنين المغناطيسي", pattern: /رنين|مغناطيس|\bmri\b/i },
+  { slug: "3d-4d-ultrasound-riyadh", title: "سونار 3D و4D", pattern: /ثلاثي|رباعي|[34]\s*d\b/i },
+  { slug: "doppler-duplex-riyadh", title: "الدوبلر والدوبلكس", pattern: /دوبلر|دوبلكس|\bdoppler\b|\bduplex\b/i },
+  { slug: "ultrasound-riyadh", title: "السونار والموجات فوق الصوتية", pattern: /سونار|موجات|تلفزيون|تليفزيون|\bultrasound\b/i },
+] as const;
+
+function normalizeEnquiry(message: string): string {
+  return message.normalize("NFKC").replace(/[\u064b-\u065f\u0670\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/٣/g, "3").replace(/٤/g, "4");
+}
+
+export function enquiryServiceSlug(message: string, fallbackSlug?: string): string | undefined {
+  const normalized = normalizeEnquiry(message);
+  if (/مقطعي|سيني|اسنان|ماموجرام|كثاف|\bct\b|x[ -]?ray/i.test(normalized)) return undefined;
+  const specific = enquiryServices.slice(0, 3).filter(service => service.pattern.test(normalized));
+  if (specific.length > 1) return undefined;
+  if (specific.length === 1) {
+    if (specific[0].slug === "mri-riyadh" && enquiryServices[3].pattern.test(normalized)) return undefined;
+    return specific[0].slug;
+  }
+  if (enquiryServices[3].pattern.test(normalized)) return enquiryServices[3].slug;
+  return fallbackSlug && getServicePrice(fallbackSlug) ? fallbackSlug : undefined;
+}
+
+export function priceEnquiryAnswer(message: string, fallbackSlug?: string): string | undefined {
+  const normalized = normalizeEnquiry(message);
+  if (!/سعر|اسعار|تكلف|بكم|كام|\bprice\b|\bcost\b|how much/i.test(normalized)) return undefined;
+  if (/مقطعي|سيني|اسنان|ماموجرام|كثاف|\bct\b|x[ -]?ray/i.test(normalized)) return "لا أملك سعرًا مؤكدًا لهذا الفحص. تواصل مع الاستقبال باسم الفحص المكتوب في طلب الطبيب لتأكيد توفره وسعره قبل الحجز.";
+  const slug = enquiryServiceSlug(message, fallbackSlug);
+  const service = enquiryServices.find(item => item.slug === slug);
+  if (service) return servicePriceAnswer(service.slug, service.title);
+  return `الأسعار المعلنة في سما سكان: ${enquiryServices.map(item => `${item.title}: ${getServicePrice(item.slug)} ريال`).join("؛ ")}. أكد نوع الفحص والمنطقة وما يشمله السعر مع الاستقبال قبل الحجز.`;
+}

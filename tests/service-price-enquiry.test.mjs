@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { enquiryServiceSlug, priceEnquiryAnswer } from '../lib/service-prices.ts';
+
+test('price questions use the announced amount before general preparation advice', () => {
+  for (const [question, price] of [['كم سعر الرنين؟', 600], ['تكلفة الأشعة التلفزيونية', 190], ['بكم سونار ٤D؟', 250], ['سعر دوبلكس', 250], ['MRI price', 600], ['سعر التليفزيونية', 190]]) {
+    assert.ok(priceEnquiryAnswer(question).includes(`${price} ريال`), question);
+  }
+  assert.equal(priceEnquiryAnswer('كم يستغرق الرنين؟'), undefined);
+});
+
+test('an explicit examination overrides the page context and special sonars stay distinct', () => {
+  assert.equal(enquiryServiceSlug('سعر سونار 4d', 'ultrasound-riyadh'), '3d-4d-ultrasound-riyadh');
+  assert.equal(enquiryServiceSlug('سعر سونار دوبلر', 'ultrasound-riyadh'), 'doppler-duplex-riyadh');
+  assert.ok(priceEnquiryAnswer('السعر؟', 'mri-riyadh').includes('600 ريال'));
+  assert.ok(priceEnquiryAnswer('سعر الدوبلر؟', 'mri-riyadh').includes('250 ريال'));
+});
+
+test('ambiguous or unknown contexts never silently choose a price', () => {
+  const answer = priceEnquiryAnswer('أسعار الرنين والدوبلر', 'mri-riyadh');
+  assert.equal(enquiryServiceSlug('أسعار الرنين والدوبلر', 'mri-riyadh'), undefined);
+  assert.ok(answer.includes('600 ريال') && answer.includes('190 ريال') && answer.includes('250 ريال'));
+  assert.equal(enquiryServiceSlug('السعر؟', 'unknown'), undefined);
+  assert.equal(enquiryServiceSlug('سعر الرنين والسونار', 'mri-riyadh'), undefined);
+  assert.ok(!priceEnquiryAnswer('سعر الأشعة المقطعية؟', 'mri-riyadh').includes('600'));
+});

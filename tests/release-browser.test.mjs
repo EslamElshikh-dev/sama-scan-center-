@@ -195,6 +195,29 @@ test('mobile/desktop services, contact actions, real browser login and booking s
       }
     });
 
+    await t.test('the optional chat answers price intent and preserves its examination in WhatsApp', async () => {
+      const enquiries = [
+        ['mri-riyadh', 'كم سعر الرنين؟', '600', 'الرنين المغناطيسي'],
+        ['ultrasound-riyadh', 'السعر؟', '190', 'السونار'],
+        ['ultrasound-riyadh', 'بكم سونار ٤D؟', '250', 'سونار 3D و4D'],
+      ];
+      for (const [slug, question, price, exam] of enquiries) {
+        await page.goto(`${fixture.url}/services/${slug}`);
+        assert.equal(await page.locator('.sana-hint').count(), 0, 'automatic chat hint does not cover landing content');
+        assert.equal(await page.locator('.sana-panel').count(), 0);
+        await page.getByRole('button', { name: 'اسأل سما، مساعدة سما سكان', exact: true }).click();
+        await page.locator('.sana-form input').fill(question);
+        await page.getByRole('button', { name: 'إرسال السؤال', exact: true }).click();
+        await page.locator('.sana-message-assistant').filter({ hasText: `${price} ريال` }).waitFor();
+        const message = new URL(await page.locator('[data-cta="sana_whatsapp"]').getAttribute('href')).searchParams.get('text');
+        assert.ok(message.includes(price + ' ريال'));
+        assert.ok(message.includes(exam));
+        assert.equal(await page.locator('[data-cta="sana_call"]').getAttribute('href'), 'tel:+966559617558');
+        await page.getByRole('button', { name: 'إغلاق المحادثة', exact: true }).click();
+        assert.equal(await page.locator('.sana-panel').count(), 0);
+      }
+    });
+
     // Real browser form -> Next -> original Edge handler -> disposable SQL.
     await page.goto(fixture.url + '/contact');
     const footer = page.locator('.site-footer');
