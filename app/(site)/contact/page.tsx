@@ -3,8 +3,10 @@ import { Icon } from "@/components/icons";
 import { LocationContactForm } from "@/components/location-contact-form";
 import { PageHero } from "@/components/page-hero";
 import { ContactFirstActions } from "@/components/contact-first-actions";
+import { ServicePrice } from "@/components/service-price";
+import { serviceWhatsappUrl } from "@/lib/service-prices";
 import { createPageMetadata } from "@/lib/metadata";
-import { openingHours, site } from "@/lib/site";
+import { openingHours, services, site } from "@/lib/site";
 
 export const metadata = createPageMetadata({
   title: "تواصل وحجز موعد أشعة في الرياض",
@@ -13,8 +15,10 @@ export const metadata = createPageMetadata({
   path: "/contact",
 });
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ service?: string | string[] }> }) {
   const { service } = await searchParams;
+  const selectedService = typeof service === "string" ? services.find(item => item.slug === service) : undefined;
+  const whatsapp = selectedService ? serviceWhatsappUrl(selectedService.slug, selectedService.shortTitle, site.phoneE164) : site.whatsapp;
   return (
     <main id="main-content">
       <PageHero
@@ -23,12 +27,13 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         description="اتصل أو اسأل عبر واتساب عن سعر الفحص وأقرب موعد متاح. ويمكنك إرسال طلب حجز ليؤكده الاستقبال."
         breadcrumbs={[{ label: "تواصل وحجز", href: "/contact" }]}
       >
-        <ContactFirstActions />
+        {selectedService ? <ServicePrice slug={selectedService.slug} /> : null}
+        <ContactFirstActions service={selectedService?.shortTitle} slug={selectedService?.slug} trackingSlug="center" />
       </PageHero>
 
       <section className="section booking-guide" aria-label="نموذج طلب الحجز">
         <div className="container article-layout">
-          <LocationContactForm initialService={service} />
+          <LocationContactForm key={selectedService?.slug ?? "all"} initialService={selectedService?.slug} />
           <aside className="appointment-card simple-card">
             <span className="eyebrow">ماذا يحدث بعد الإرسال؟</span>
             <h2>خطوات موعدك</h2>
@@ -53,7 +58,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
               أرسل اسم الفحص والمنطقة المطلوبة فقط لتأكيد التوفر والتعليمات.
               تجنب إرسال بيانات صحية حساسة غير ضرورية.
             </p>
-            <a className="button button-light" href={site.whatsapp} target="_blank" rel="noopener noreferrer" data-cta="contact_whatsapp">
+            <a className="button button-light" href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="contact_whatsapp">
               فتح واتساب <Icon name="arrow" width="18" height="18" />
             </a>
           </article>

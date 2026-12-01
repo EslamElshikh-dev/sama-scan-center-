@@ -22,3 +22,7 @@ export function servicePriceMessage(slug: string, title: string): string {
   const price = amount ? ` بسعر ${amount} ريال` : "";
   return `مرحبًا سما سكان، أريد حجز ${title}${price}. أرجو تأكيد تفاصيل الفحص وما يشمله السعر وأقرب موعد متاح.`;
 }
+
+export function serviceWhatsappUrl(slug: string, title: string, phoneE164: string): string {
+  return `https://wa.me/${phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(servicePriceMessage(slug, title))}`;
+}

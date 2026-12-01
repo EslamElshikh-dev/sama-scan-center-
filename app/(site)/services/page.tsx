@@ -3,6 +3,9 @@ import { CtaSection } from "@/components/cta-section";
 import { Icon } from "@/components/icons";
 import { JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
+import { ContactFirstActions } from "@/components/contact-first-actions";
+import { ServicePrice } from "@/components/service-price";
+import { serviceWhatsappUrl } from "@/lib/service-prices";
 import { createPageMetadata } from "@/lib/metadata";
 import { services, site } from "@/lib/site";
 import styles from "./services.module.css";
@@ -35,12 +38,14 @@ export default function ServicesPage() {
         title="خدمات الأشعة والتصوير الطبي في الرياض"
         description="تعرّف على فحوصات سما سكان في حي المربع بالرياض، واختر الخدمة المكتوبة في طلب طبيبك للاطلاع على معلوماتها أو إرسال طلب موعد يؤكده الاستقبال."
         breadcrumbs={[{ label: "خدمات الأشعة", href: "/services" }]}
-      />
+      >
+        <ContactFirstActions trackingSlug="directory" bookingHref="/contact#booking-form" />
+      </PageHero>
 
       <section className="section services-directory">
         <div className="container service-directory-list">
           {services.map((service, index) => (
-            <article key={service.slug}>
+            <article key={service.slug} data-service-slug={service.slug}>
               <div className="directory-index">0{index + 1}</div>
               <span className="service-icon service-icon-large">
                 <Icon name={service.icon} width="38" height="38" />
@@ -49,14 +54,17 @@ export default function ServicesPage() {
                 <p className="service-en" lang="en">{service.english}</p>
                 <h2><Link href={`/services/${service.slug}`}>{service.title}</Link></h2>
                 <p>{service.summary}</p>
+                <ServicePrice slug={service.slug} />
               </div>
               <div className={styles.actions}>
-                <Link className="button" href={`/contact?service=${service.slug}#booking-form`} aria-label={`طلب حجز ${service.shortTitle}`} data-cta={`directory_${service.slug}_booking`}>
-                  طلب حجز الفحص <Icon name="arrow" width="18" height="18" />
-                </Link>
-                <Link className="button button-secondary" href={`/services/${service.slug}`} aria-label={`معلومات ${service.shortTitle}`}>
-                  معلومات الفحص
-                </Link>
+                <a className={`button ${styles.whatsapp}`} href={serviceWhatsappUrl(service.slug, service.shortTitle, site.phoneE164)} target="_blank" rel="noopener noreferrer" aria-label={`واتساب لحجز ${service.shortTitle}`} data-cta={`directory_${service.slug}_whatsapp`}>
+                  <Icon name="whatsapp" width="20" height="20" /> واتساب لحجز الفحص
+                </a>
+                <div className={styles.contactRow}>
+                  <a className="button button-secondary" href={site.phoneDial} aria-label={`اتصل لحجز ${service.shortTitle}`} data-cta={`directory_${service.slug}_call`}><Icon name="call" width="18" height="18" /> اتصال</a>
+                  <Link className="button button-secondary" href={`/contact?service=${service.slug}#booking-form`} aria-label={`طلب حجز ${service.shortTitle}`} data-cta={`directory_${service.slug}_booking`}>طلب حجز</Link>
+                </div>
+                <Link className={styles.details} href={`/services/${service.slug}`} aria-label={`معلومات ${service.shortTitle}`}>معلومات الفحص <Icon name="arrow" width="16" height="16" /></Link>
               </div>
             </article>
           ))}
