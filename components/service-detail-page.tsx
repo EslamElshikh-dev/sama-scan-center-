@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { JsonLd } from "@/components/json-ld";
 import { ServiceLandingHeader, ServiceMobileActions } from "@/components/service-landing-header";
 import { ServicePrice } from "@/components/service-price";
+import { UltrasoundChoices } from "@/components/ultrasound-choices";
 import { getServicePrice, servicePriceAnswer, servicePriceMessage } from "@/lib/service-prices";
 import styles from "./service-landing.module.css";
 import { blogPosts } from "@/lib/blog";
@@ -16,6 +17,7 @@ export type ServiceFaq = { question: string; answer: string };
 
 export type ServicePageContent = {
   service: Service;
+  heroTitle?: string;
   intro: string;
   overviewTitle: string;
   overview: string[];
@@ -107,7 +109,9 @@ export function ServiceDetailPage({ content }: { content: ServicePageContent }) 
         ]}
       />
 
-      <ServiceLandingHeader service={service} intro={content.intro} />
+      <ServiceLandingHeader service={service} intro={content.intro} title={content.heroTitle} />
+
+      {service.slug === "3d-4d-ultrasound-riyadh" && <UltrasoundChoices currentSlug={service.slug} />}
 
       <section id="service-price" className="section service-booking-info" aria-labelledby="booking-info-heading">
         <div className="container">

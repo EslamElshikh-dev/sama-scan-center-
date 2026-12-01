@@ -2,14 +2,14 @@ import type { ServicePageContent } from "@/components/service-detail-page";
 import { UltrasoundLandingPage } from "@/components/ultrasound-landing-page";
 import { createPageMetadata } from "@/lib/metadata";
 import { services, site } from "@/lib/site";
-import { servicePriceAnswer } from "@/lib/service-prices";
+import { getServicePrice, servicePriceAnswer } from "@/lib/service-prices";
 
 const service = services.find((item) => item.slug === "ultrasound-riyadh")!;
 
 export const metadata = createPageMetadata({
-  title: "مركز سونار بالرياض | السعر والتحضير والحجز",
+  title: `سونار وأشعة تلفزيونية بالرياض بسعر ${getServicePrice(service.slug)} ريال`,
   description:
-    "احجز سونار في مركز سما سكان بحي المربع بالرياض. اسأل عن سعر فحصك وأقرب موعد، وأكد تعليمات الصيام أو شرب الماء حسب نوع السونار عبر الاتصال أو واتساب.",
+    `فحص السونار والأشعة التلفزيونية بسعر ${getServicePrice(service.slug)} ريال في سما سكان بحي المربع بالرياض. اتصل أو تواصل عبر واتساب لتأكيد نوع الفحص والتحضير والموعد.`,
   keywords: ["سونار بالرياض", "موجات فوق صوتية بالرياض", "مركز سونار بالرياض", "حجز سونار الرياض", "Ultrasound Riyadh"],
   path: "/services/ultrasound-riyadh",
   languageAlternates: { "ar-SA": `${site.siteUrl}/services/ultrasound-riyadh`, "en-SA": `${site.siteUrl}/en/services/ultrasound-riyadh`, "x-default": `${site.siteUrl}/services/ultrasound-riyadh` },
@@ -18,7 +18,7 @@ export const metadata = createPageMetadata({
 const content: ServicePageContent = {
   service,
   intro:
-    "لديك طلب سونار؟ في سما سكان بحي المربع، نوضح لك سعر الفحص والموعد والتحضير حسب المنطقة المطلوبة. تواصل مع الاستقبال لتأكيد التفاصيل قبل زيارتك.",
+    "السونار أو الأشعة التلفزيونية هو فحص بالموجات فوق الصوتية. في سما سكان بحي المربع، أكد نوع الفحص والمنطقة المطلوبة والتحضير والموعد مع الاستقبال.",
   overviewTitle: "ما السونار أو التصوير بالموجات فوق الصوتية؟",
   overview: [
     "السونار هو الاسم الشائع للتصوير بالموجات فوق الصوتية Ultrasound. يستخدم موجات صوتية عالية التردد لتكوين صور حية للأنسجة والأعضاء، ويختار الطبيب نوع الفحص والمنطقة المطلوبة حسب الحالة.",
@@ -62,7 +62,7 @@ const content: ServicePageContent = {
     { question: "كم سعر فحص السونار في سما سكان؟", answer: servicePriceAnswer(service.slug, service.shortTitle) },
     { question: "كيف أحجز سونار في حي المربع بالرياض؟", answer: "اتصل على +966 55 961 7558 أو تواصل عبر واتساب واذكر نوع السونار والمنطقة المطلوبة. يمكنك أيضًا إرسال طلب حجز من الموقع؛ يؤكد الاستقبال الموعد بعد مراجعته." },
     { question: "هل إرسال نموذج الحجز يؤكد الموعد؟", answer: "النموذج يسجل طلبك ويصدر رقم متابعة. يبقى الموعد بانتظار تأكيد الاستقبال وتوضيح توفر الفحص والتحضير المناسب." },
-    { question: "هل السونار هو نفسه الموجات فوق الصوتية؟", answer: "نعم، السونار هو الاسم الشائع لفحص Ultrasound أو التصوير بالموجات فوق الصوتية." },
+    { question: "هل الأشعة التلفزيونية هي السونار والموجات فوق الصوتية؟", answer: "نعم، تُستخدم هذه الأسماء لفحص Ultrasound أو التصوير بالموجات فوق الصوتية. يبقى اسم المنطقة ونوع الفحص المكتوب في طلب الطبيب مهمين لتأكيد الخدمة والتحضير والسعر مع المركز." },
     { question: "هل يجب الصيام قبل السونار؟", answer: "يعتمد ذلك على منطقة الفحص والبروتوكول المطلوب. بعض فحوصات البطن قد تتطلب صيامًا، لذلك أكد التعليمات عند الحجز." },
     { question: "هل يجب شرب الماء قبل الفحص؟", answer: "قد يُطلب امتلاء المثانة لبعض فحوصات الحوض، لكنه ليس مطلوبًا لكل أنواع السونار. اتبع تعليمات المركز الخاصة بطلبك." },
     { question: "هل السونار يستخدم إشعاعًا مؤينًا؟", answer: "يعتمد السونار على موجات صوتية ولا يستخدم الأشعة السينية المؤينة. يحدد الطبيب ملاءمته والغرض منه." },

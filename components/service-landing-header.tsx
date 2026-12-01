@@ -11,7 +11,7 @@ function enquiryUrl(service: Service) {
   return `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(servicePriceMessage(service.slug, service.shortTitle))}`;
 }
 
-export function ServiceLandingHeader({ service, intro }: { service: Service; intro: string }) {
+export function ServiceLandingHeader({ service, intro, title = service.title }: { service: Service; intro: string; title?: string }) {
   const booking = `/contact?service=${service.slug}#booking-form`;
   const whatsapp = enquiryUrl(service);
 
@@ -26,7 +26,7 @@ export function ServiceLandingHeader({ service, intro }: { service: Service; int
           <div>
             <span className={styles.location}><Icon name="map" width="17" height="17" /> سما سكان · حي المربع، الرياض</span>
             <p className={styles.eyebrow} lang="en" dir="ltr">{service.english}</p>
-            <h1 id="service-title">{service.title}</h1>
+            <h1 id="service-title">{title}</h1>
             <p className={styles.intro}>{intro}</p>
             <ServicePrice slug={service.slug} />
             <div className={styles.actions}>

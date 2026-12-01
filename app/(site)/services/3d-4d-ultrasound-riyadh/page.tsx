@@ -1,21 +1,23 @@
 import { ServiceDetailPage, type ServicePageContent } from "@/components/service-detail-page";
 import { createPageMetadata } from "@/lib/metadata";
 import { services } from "@/lib/site";
+import { getServicePrice } from "@/lib/service-prices";
 
 const service = services.find((item) => item.slug === "3d-4d-ultrasound-riyadh")!;
 
 export const metadata = createPageMetadata({
-  title: "سونار ثلاثي ورباعي الأبعاد 3D و4D بالرياض",
+  title: `سونار 3D و4D بالرياض بسعر ${getServicePrice(service.slug)} ريال`,
   description:
-    "سونار وتصوير بالموجات فوق الصوتية ثلاثي ورباعي الأبعاد 3D و4D في مركز سما سكان بحي المربع بالرياض. تواصل لتأكيد ملاءمة الفحص والموعد.",
+    `سونار ثلاثي ورباعي الأبعاد بسعر ${getServicePrice(service.slug)} ريال في سما سكان بحي المربع بالرياض. تواصل بالاتصال أو واتساب لتأكيد تفاصيل الفحص وأقرب موعد.`,
   keywords: ["سونار 3D بالرياض", "سونار 4D بالرياض", "سونار ثلاثي الأبعاد بالرياض", "سونار رباعي الأبعاد بالرياض", "3D Ultrasound Riyadh"],
   path: "/services/3d-4d-ultrasound-riyadh",
 });
 
 const content: ServicePageContent = {
   service,
+  heroTitle: "سونار 3D و4D بالرياض",
   intro:
-    "تصوير بالموجات فوق الصوتية ثلاثي ورباعي الأبعاد 3D و4D في مركز سما سكان بحي المربع بالرياض، بحسب ملاءمة الحالة ونوع الإحالة وتوجيه المختص.",
+    "احجز سونار ثلاثي أو رباعي الأبعاد في سما سكان بحي المربع. يؤكد الاستقبال ملاءمة الفحص لطلب طبيبك، وما يشمله السعر والموعد قبل الزيارة.",
   overviewTitle: "ما التصوير ثلاثي ورباعي الأبعاد بالموجات فوق الصوتية؟",
   overview: [
     "يعرض التصوير ثلاثي الأبعاد 3D تمثيلًا حجميًا للمنطقة المصورة، بينما يضيف التصوير رباعي الأبعاد 4D عنصر الحركة عبر عرض متتابع للصور. تعتمد جودة وإمكانية الحصول على الصورة المناسبة على نوع الفحص والوضع والعوامل التقنية والطبية.",

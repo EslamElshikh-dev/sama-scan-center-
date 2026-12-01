@@ -8,6 +8,7 @@ import { VerifiedServiceDetails } from "@/components/verified-medical-content";
 import { ServiceEditorialNote } from "@/components/service-editorial-note";
 import { ServiceResources } from "@/components/service-resources";
 import { ServicePrice } from "@/components/service-price";
+import { UltrasoundChoices } from "@/components/ultrasound-choices";
 import { getServicePrice, servicePriceMessage } from "@/lib/service-prices";
 import { openingHours, services, site } from "@/lib/site";
 import styles from "./mri-landing-page.module.css";
@@ -83,8 +84,8 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
           <div className={styles.heroGrid}>
             <div className={styles.heroCopy}>
               <span className={styles.locationTag}><Icon name="map" width="17" height="17" /> سما سكان · حي المربع، الرياض</span>
-              <p className={styles.eyebrow}><span lang="en" dir="ltr">Ultrasound</span> · الموجات فوق الصوتية والأشعة التلفزيونية</p>
-              <h1 id="ultrasound-title">فحص سونار <span>بالرياض</span></h1>
+              <p className={styles.eyebrow}><span lang="en" dir="ltr">Ultrasound</span> · الموجات فوق الصوتية</p>
+              <h1 id="ultrasound-title">سونار وأشعة تلفزيونية <span>بالرياض</span></h1>
               <p className={styles.lead}>{content.intro}</p>
               <ServicePrice slug={service.slug} />
               <div className={styles.heroActions}>
@@ -119,6 +120,8 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
           </nav>
         </div>
       </section>
+
+      <UltrasoundChoices currentSlug={service.slug} />
 
       <section id="ultrasound-price" className={styles.section} aria-labelledby="ultrasound-price-title">
         <div className="container">
