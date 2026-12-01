@@ -7,11 +7,11 @@ type BrandProps = {
 
 export function Brand({ eager = false }: BrandProps) {
   return (
-    <Link href="/" className="brand" aria-label="مركز سما سكان - الرئيسية">
+    <Link href="/" className="brand" title="الرئيسية">
       <Image
         className="brand-logo"
         src="/sama-scan-logo.png"
-        alt="شعار مركز سما سكان للأشعة"
+        alt=""
         width={367}
         height={341}
         sizes="(max-width: 640px) 52px, 64px"
@@ -19,7 +19,7 @@ export function Brand({ eager = false }: BrandProps) {
       />
       <span className="brand-copy">
         <b>مركز سما سكان</b>
-        <small>RADIOLOGY CENTER · RIYADH</small>
+        <small lang="en" dir="ltr">RADIOLOGY CENTER · RIYADH</small>
       </span>
     </Link>
   );
