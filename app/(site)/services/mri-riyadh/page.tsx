@@ -2,14 +2,14 @@ import type { ServicePageContent } from "@/components/service-detail-page";
 import { MriLandingPage } from "@/components/mri-landing-page";
 import { createPageMetadata } from "@/lib/metadata";
 import { services, site } from "@/lib/site";
-import { servicePriceAnswer } from "@/lib/service-prices";
+import { getServicePrice, servicePriceAnswer } from "@/lib/service-prices";
 
 const service = services.find((item) => item.slug === "mri-riyadh")!;
 
 export const metadata = createPageMetadata({
-  title: "رنين مغناطيسي بالرياض MRI | السعر والحجز في حي المربع",
+  title: `أشعة رنين مغناطيسي بالرياض بسعر ${getServicePrice(service.slug)} ريال`,
   description:
-    "رنين مغناطيسي MRI في مركز سما سكان بحي المربع بالرياض. اسأل عن سعر فحصك وأقرب موعد عبر الاتصال أو واتساب، وتعرف على التحضير والسلامة قبل الزيارة.",
+    `أشعة رنين مغناطيسي MRI بسعر ${getServicePrice(service.slug)} ريال في سما سكان بحي المربع بالرياض. اتصل أو تواصل عبر واتساب لتأكيد تفاصيل فحصك والتحضير وأقرب موعد.`,
   keywords: ["رنين مغناطيسي بالرياض", "مركز اشعة رنين مغناطيسي بالرياض", "سعر الرنين المغناطيسي الرياض", "حجز MRI الرياض", "MRI Riyadh"],
   path: "/services/mri-riyadh",
   languageAlternates: { "ar-SA": `${site.siteUrl}/services/mri-riyadh`, "en-SA": `${site.siteUrl}/en/services/mri-riyadh`, "x-default": `${site.siteUrl}/services/mri-riyadh` },

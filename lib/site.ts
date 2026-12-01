@@ -106,7 +106,7 @@ export const services: Service[] = [
   },
   {
     slug: "ultrasound-riyadh",
-    modified: "2026-11-12",
+    modified: "2026-12-01",
     title: "السونار والموجات فوق الصوتية في الرياض",
     shortTitle: "السونار والموجات فوق الصوتية",
     english: "Ultrasound",
@@ -146,7 +146,7 @@ export const services: Service[] = [
   },
   {
     slug: "3d-4d-ultrasound-riyadh",
-    modified: "2026-11-12",
+    modified: "2026-12-01",
     title: "سونار ثلاثي ورباعي الأبعاد في الرياض",
     shortTitle: "سونار 3D و4D",
     english: "3D & 4D Ultrasound",

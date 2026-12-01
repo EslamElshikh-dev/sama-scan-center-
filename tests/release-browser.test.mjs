@@ -137,6 +137,31 @@ test('mobile/desktop services, contact actions, real browser login and booking s
       }
     });
 
+    await t.test('ultrasound choices lead from the named exam to its booking without JavaScript', async () => {
+      const choiceContext = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+      try {
+        await choiceContext.route('**/*', isolateNetwork);
+        const choicePage = await choiceContext.newPage();
+        await choicePage.goto(`${fixture.url}/services/ultrasound-riyadh`);
+        assert.match(await choicePage.locator('h1').innerText(), /أشعة تلفزيونية/);
+        await choicePage.locator('[data-cta="service_choice_3d-4d-ultrasound-riyadh"]').click();
+        await choicePage.waitForURL(`${fixture.url}/services/3d-4d-ultrasound-riyadh`);
+        const choices = choicePage.locator('[data-ultrasound-choices]');
+        assert.equal(await choices.locator('article').count(), 3);
+        assert.match(await choicePage.locator('h1').innerText(), /3D و4D/);
+        const price = choicePage.locator('section').filter({ has: choicePage.locator('h1') }).locator('[data-service-price]');
+        assert.equal(await price.getAttribute('data-price-amount'), '250');
+        await choices.locator('[data-cta="service_choice_3d-4d-ultrasound-riyadh"]').click();
+        await choicePage.waitForURL(`${fixture.url}/contact?service=3d-4d-ultrasound-riyadh#booking-form`);
+        assert.equal(await choicePage.locator('#booking-form [name="service"]').inputValue(), 'سونار 3D / 4D');
+        const fallbackMessage = new URL(await choicePage.locator('[data-cta="booking_fallback_whatsapp"]').getAttribute('href')).searchParams.get('text');
+        assert.match(fallbackMessage, /سونار 3D و4D/);
+        assert.match(fallbackMessage, /250 ريال/);
+      } finally {
+        await choiceContext.close();
+      }
+    });
+
     await t.test('directory prices and contact links preserve the selected examination', async () => {
       const choices = [
         ['mri-riyadh', 'رنين مغناطيسي', '600'],
