@@ -65,7 +65,7 @@ follow-up meaning. No GA4 event is imported as a new bidding goal by this change
 
 Run CRM/queue tests, SQL isolation and permission assertions, lint, production
 build, HTTP release checks, and the existing mobile/desktop browser journey.
-Apply `20261206210000_contact_measurement_accuracy.sql` before deploying the new
+Apply `20261206203443_contact_measurement_accuracy.sql` before deploying the new
 client. The previous client remains compatible with the optional timestamp.
 Verify production migration/function versions and the deployed Git SHA. Do not
 send fake patient records or Ads conversions to production as a smoke test.
