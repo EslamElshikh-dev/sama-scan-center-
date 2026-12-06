@@ -1,0 +1,42 @@
+begin;
+set local role service_role;
+do $$
+declare token text:=encode(extensions.gen_random_bytes(32),'hex'); visitor uuid:=extensions.gen_random_uuid();
+ first_id uuid:=extensions.gen_random_uuid(); wa_id uuid:=extensions.gen_random_uuid(); followup_id uuid:=extensions.gen_random_uuid();
+ yesterday date:=(now() at time zone 'Asia/Riyadh')::date-1;
+ original_time timestamptz:=((now() at time zone 'Asia/Riyadh')::date::timestamp at time zone 'Asia/Riyadh')-interval '1 microsecond';
+ p jsonb; r jsonb; metrics jsonb; rows jsonb; row jsonb; before_hash text;
+begin
+ insert into samascan_auth.sessions(token_hash,username,expires_at) values(extensions.digest(token,'sha256'),'admin',now()+interval '10 minutes');
+ p:=jsonb_build_object('event_id',first_id,'session_id',visitor,'kind','phone','cta','hero_call','page_path','/services/mri-riyadh','occurred_at',original_time,
+  'attribution',jsonb_build_object('channel','google_ads','source','google','medium','cpc','campaign','sama_search_riyadh_202610'));
+ assert public.samascan_contact_event_intake(p)->>'ok'='true','accept a delayed click before Riyadh midnight';
+ assert (select occurred_at=original_time and created_at>occurred_at and time_source='client' from samascan_crm.contact_events where event_id=first_id),'click time and receipt time are independent';
+ select md5(row_to_json(e)::text) into before_hash from samascan_crm.contact_events e where event_id=first_id;
+ assert public.samascan_contact_event_intake(p||jsonb_build_object('occurred_at',now()))->>'ok'='true','same ID retry acknowledges';
+ assert (select md5(row_to_json(e)::text)=before_hash from samascan_crm.contact_events e where event_id=first_id),'retry cannot move or duplicate the original event';
+ assert public.samascan_contact_event_intake(p||jsonb_build_object('event_id',wa_id,'kind','whatsapp','cta','hero_whatsapp'))->>'ok'='true','same session can use both channels';
+ assert public.samascan_contact_event_intake(p||jsonb_build_object('event_id',followup_id,'kind','whatsapp','cta','booking_receipt_whatsapp','occurred_at',now()-interval '1 second'))->>'ok'='true','follow-up remains a separate saved event';
+ assert public.samascan_contact_event_intake(p||jsonb_build_object('event_id',extensions.gen_random_uuid(),'attribution',jsonb_build_object('channel','direct')))->>'ok'='true','other sources saved';
+ assert public.samascan_contact_event_intake(p||jsonb_build_object('event_id',extensions.gen_random_uuid(),'kind','whatsapp','attribution',jsonb_build_object('channel','google_ads','campaign','other_campaign')))->>'ok'='true','another campaign saved';
+ assert public.samascan_contact_event_intake(p||jsonb_build_object('event_id',extensions.gen_random_uuid(),'kind','whatsapp','attribution',jsonb_build_object('channel','google_ads','campaign','')))->>'ok'='true','missing campaign remains unassigned';
+ r:=public.samascan_contact_api(token,'contact_metrics',jsonb_build_object('from',yesterday,'to',yesterday+1,'scope','sama_campaign'));
+ assert r->>'ok'='true' and r->'data'->>'measurementVersion'='2','versioned campaign report'; metrics:=r->'data'->'metrics'; rows:=r->'data'->'daily';
+ assert metrics->>'phone_initial_clicks'='1' and metrics->>'whatsapp_initial_clicks'='1' and metrics->>'followup_clicks'='1','only exact campaign, acquisition separate from follow-up';
+ assert metrics->>'initial_contact_sessions'='1','combined contact sessions are not a sum of channel sessions';
+ assert metrics->>'whatsapp_clicks'='2','legacy total still includes the follow-up for backwards compatibility';
+ select x into row from jsonb_array_elements(rows)x where x->>'day'=yesterday::text;
+ assert row->>'phone_clicks'='1' and row->>'whatsapp_clicks'='1' and row->>'followup_clicks'='0','retry belongs to the original Riyadh day';
+ assert row->'ad_spend'='null'::jsonb,'unknown spend never becomes zero';
+ assert r->'data'->'quality'->>'unassigned_paid_clicks'='1','unassigned paid events are visible but not attributed by guessing';
+ assert (select count(*) from samascan_crm.contacts)=0,'click recording creates no patient or received call';
+ r:=public.samascan_contact_api(token,'contact_metrics',jsonb_build_object('from',yesterday,'to',yesterday+1,'scope','all'));
+ assert r->'data'->'metrics'->>'phone_initial_clicks'='2' and r->'data'->'metrics'->>'whatsapp_initial_clicks'='3','all-source mode is independent';
+ assert public.samascan_contact_api(token,'contact_metrics',jsonb_build_object('scope','untrusted'))->>'code'='invalid','invalid scopes fail closed';
+ assert public.samascan_contact_event_intake(p||jsonb_build_object('event_id',extensions.gen_random_uuid(),'occurred_at','not-a-date'))->>'code'='invalid','malformed timestamp is rejected';
+ p:=p||jsonb_build_object('event_id',extensions.gen_random_uuid(),'occurred_at',now()-interval '2 days');
+ assert public.samascan_contact_event_intake(p)->>'ok'='true','invalid device clock falls back to server time';
+ assert (select time_source='server' and occurred_at=created_at from samascan_crm.contact_events where event_id=(p->>'event_id')::uuid),'fallback clock is labelled honestly';
+ assert not has_table_privilege('anon','samascan_crm.contact_events','select'),'event tables remain private';
+end;$$;
+rollback;

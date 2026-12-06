@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { sendContactConversion } from "@/lib/google-ads";
-import { recordContactClick } from "@/lib/contact-events";
+import { recordContactClick, startContactEventDelivery } from "@/lib/contact-events";
 import {
   clearAttributionParametersFromAddressBar,
   getAnalyticsAttribution,
@@ -15,6 +15,7 @@ export function ClickTracker() {
   useEffect(() => {
     getSessionAttribution();
     clearAttributionParametersFromAddressBar();
+    const stopDelivery = startContactEventDelivery();
     let lastClick = { cta: "", at: 0 };
 
     const handleClick = (event: MouseEvent) => {
@@ -68,11 +69,18 @@ export function ClickTracker() {
         ...getAnalyticsAttribution(attribution),
       };
       sendAnalyticsEvent("cta_click", eventData);
+      if (destination === "phone" || destination === "whatsapp") {
+        // Distinct names make the channel reportable without custom dimensions.
+        // These go only to Analytics; the existing Ads conversion stays below.
+        const name = eventData.contact_purpose === "booking_followup"
+          ? `booking_followup_${destination}_click` : `${destination}_click`;
+        sendAnalyticsEvent(name, eventData);
+      }
       sendContactConversion(destination, cta);
     };
 
     document.addEventListener("click", handleClick, { passive: true });
-    return () => document.removeEventListener("click", handleClick);
+    return () => { document.removeEventListener("click", handleClick); stopDelivery(); };
   }, []);
 
   return null;

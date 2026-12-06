@@ -8,7 +8,7 @@ const attribution = z.object({
   source: z.string().max(128), medium: z.string().max(128), campaign: z.string().max(128), content: z.string().max(128),
   landingPage: z.string().max(200), referrerHost: z.string().max(200),
 });
-const schema = z.object({ event_id: z.string().uuid(), session_id: z.string().uuid(), kind: z.enum(["phone", "whatsapp"]),
+const schema = z.object({ event_id: z.string().uuid(), session_id: z.string().uuid(), occurred_at: z.string().datetime().optional(), kind: z.enum(["phone", "whatsapp"]),
   cta: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/), page_path: z.string().regex(/^\/[a-zA-Z0-9/_-]*$/).max(200), attribution });
 const reply = (code: string, status: number) => Response.json({ ok: false, code }, { status, headers: { "Cache-Control": "no-store" } });
 export async function POST(request: Request) {

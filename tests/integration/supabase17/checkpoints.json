@@ -7,5 +7,6 @@
   "20261008004723_live_contact_measurement.sql": ["tests/contact-measurement.integration.sql"],
   "20261009013455_contact_daily_reconciliation.sql": ["tests/contact-daily.integration.sql"],
   "20261010080739_booking_cost_measurement.sql": ["tests/booking-cost.integration.sql"],
-  "20261031070040_gbp_post_outcomes.sql": ["tests/gbp-content-report.integration.sql"]
+  "20261031070040_gbp_post_outcomes.sql": ["tests/gbp-content-report.integration.sql"],
+  "20261206210000_contact_measurement_accuracy.sql": ["tests/contact-measurement-accuracy.integration.sql"]
 }

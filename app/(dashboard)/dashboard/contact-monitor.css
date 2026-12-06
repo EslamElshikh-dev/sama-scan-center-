@@ -7,7 +7,7 @@
 .contact-channel-status span:last-child { background:#fff7e8;color:#78511e; }
 .contact-monitor-toolbar { display:flex;flex-wrap:wrap;align-items:end;gap:10px; }
 .contact-monitor-toolbar label { display:grid;gap:5px;font-size:13px;color:#526779; }
-.contact-monitor-toolbar input { border:1px solid #ccdbe2;border-radius:9px;min-height:42px;padding:7px 10px;color:#1a3c4d;background:white; }
+.contact-monitor-toolbar input,.contact-monitor-toolbar select { border:1px solid #ccdbe2;border-radius:9px;min-height:42px;padding:7px 10px;color:#1a3c4d;background:white; }
 .contact-monitor-status,.contact-monitor-footnote { color:#526779;font-size:13px;line-height:1.9;margin:0; }
 .contact-metrics-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px; }
 .contact-metrics-grid .metric p { color:#526779;font-size:12px;line-height:1.8;margin:9px 0 0; }
