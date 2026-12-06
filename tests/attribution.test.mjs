@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSessionAttribution, clearAttributionParametersFromAddressBar, sendAnalyticsEvent } from '../lib/attribution.ts';
-import { recordContactClick } from '../lib/contact-events.ts';
+import { recordContactClick, flushPendingContactEvents } from '../lib/contact-events.ts';
 
 test('ad auto-tagging replaces a direct session; attribution survives clean URLs and service navigation', () => {
   const stored = new Map();
@@ -39,16 +39,16 @@ test('GA4 events queued before the tag loads use the gtag command format', t => 
   ]);
 });
 
-test('contact events fall back to one keepalive request when the beacon cannot be queued', async t => {
+test('contact events use an acknowledged keepalive request regardless of beacon availability', async t => {
   const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   globalThis.window = { location: { pathname: '/contact' } };
-  globalThis.sessionStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   t.after(() => {
     Object.defineProperty(globalThis, 'navigator', originalNavigator);
     delete globalThis.window;
     delete globalThis.sessionStorage;
   });
-  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }));
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }));
   const attribution = {
     channel: 'google_ads', source: 'google', medium: 'cpc', campaign: 'isolated',
     content: 'ultrasound', landingPage: '/services/ultrasound-riyadh', referrerHost: '',
@@ -58,13 +58,14 @@ test('contact events fall back to one keepalive request when the beacon cannot b
     [undefined, 1],
     [() => false, 1],
     [() => { throw new Error('beacon unavailable'); }, 1],
-    [() => true, 0],
+    [() => true, 1],
   ]) {
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { sendBeacon } });
     fetch.mock.resetCalls();
     const reference = recordContactClick('whatsapp', 'test_whatsapp', attribution);
     assert.match(reference, /^SC-[A-F0-9]{12}$/);
     assert.equal(fetch.mock.callCount(), expectedRequests);
+    await flushPendingContactEvents();
     if (expectedRequests) {
       const [path, request] = fetch.mock.calls[0].arguments;
       assert.equal(path, '/api/contact-events');

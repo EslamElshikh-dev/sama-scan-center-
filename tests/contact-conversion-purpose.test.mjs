@@ -52,6 +52,7 @@ function tracker() {
       if (id === '@/lib/google-ads') return conversionExports;
       if (id === '@/lib/attribution') return attributionModule;
       if (id === '@/lib/contact-events') return {
+        startContactEventDelivery: () => () => {},
         recordContactClick: (kind, cta, source) => {
           recorded.push({ kind, cta, source });
           return 'SC-ABCDEF123456';
@@ -65,7 +66,7 @@ function tracker() {
     conversions, analytics, recorded,
     click(cta, href) {
       const anchor = new Anchor(cta, href);
-      handlers.get('click')({ target: anchor });
+      handlers.get('click')({ target: anchor, preventDefault: () => { throw new Error('Tracking must not cancel contact navigation'); } });
       return anchor;
     },
     close: () => cleanup(),
@@ -81,6 +82,7 @@ test('booking WhatsApp follow-up keeps its receipt and internal measurement with
   assert.equal(t.recorded[0].cta, 'booking_receipt_whatsapp');
   assert.equal(t.analytics[0][0], 'cta_click');
   assert.equal(t.analytics[0][1].contact_purpose, 'booking_followup');
+  assert.deepEqual(t.analytics.map(([name]) => name), ['cta_click', 'booking_followup_whatsapp_click']);
   const message = new URL(link.href).searchParams.get('text');
   assert.ok(message.startsWith(originalMessage));
   assert.ok(message.includes('مرجع التواصل: SC-ABCDEF123456'));
@@ -95,6 +97,7 @@ test('initial WhatsApp contact still sends exactly one existing Ads conversion',
     send_to: 'AW-18360481022/LWtYCKTlgJQdEP7p-rJE', value: 0, currency: 'SAR',
   }]]);
   assert.equal(t.analytics[0][1].contact_purpose, 'initial_contact');
+  assert.deepEqual(t.analytics.map(([name]) => name), ['cta_click', 'whatsapp_click']);
   t.close();
 });
 
@@ -108,6 +111,7 @@ test('phone contact, including receipt follow-up, preserves the phone link and e
     }]]);
     assert.equal(t.analytics[0][1].contact_purpose,
       cta === 'booking_receipt_call' ? 'booking_followup' : 'initial_contact');
+    assert.deepEqual(t.analytics.map(([name]) => name), ['cta_click', cta === 'booking_receipt_call' ? 'booking_followup_phone_click' : 'phone_click']);
     t.close();
   }
 });
@@ -117,5 +121,16 @@ test('non-contact navigation does not emit an Ads conversion', () => {
   t.click('hero_center_booking', '/contact#booking-form');
   assert.equal(t.conversions.length, 0);
   assert.equal(t.recorded.length, 0);
+  assert.deepEqual(t.analytics.map(([name]) => name), ['cta_click']);
+  t.close();
+});
+
+test('a rapid repeated click is one private event and one existing Ads conversion', () => {
+  const t = tracker();
+  t.click('hero_call', 'tel:+966555000000');
+  t.click('hero_call', 'tel:+966555000000');
+  assert.equal(t.recorded.length, 1);
+  assert.equal(t.conversions.length, 1);
+  assert.equal(t.analytics.filter(([name]) => name === 'phone_click').length, 1);
   t.close();
 });

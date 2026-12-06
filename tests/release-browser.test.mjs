@@ -218,6 +218,69 @@ test('mobile/desktop services, contact actions, real browser login and booking s
       }
     });
 
+    await t.test('contact delivery recovers after navigation without repeating Ads; dashboard scopes stay separate', async () => {
+      const measurement = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      try {
+        await measurement.route('**/*', isolateNetwork);
+        // The fixture suppresses opening the operating system dialer only.
+        // Tracking itself must leave navigation alone (also checked in unit tests).
+        await measurement.addInitScript(() => document.addEventListener('click', event => {
+          if (event.target.closest?.('a[href^="tel:"],a[href^="https://wa.me/"]')) event.preventDefault();
+        }, { capture: true }));
+        const screen = await measurement.newPage();
+        let firstPayload, releaseFirst;
+        const captured = new Promise(resolve => {
+          screen.route('**/api/contact-events', route => {
+            if (firstPayload) return route.continue();
+            firstPayload = route.request().postDataJSON();
+            releaseFirst = () => route.fulfill({ status: 503, json: { ok: false, code: 'unavailable' } });
+            resolve();
+          });
+        });
+        await screen.goto(fixture.url + '/services/mri-riyadh?utm_source=google&utm_medium=cpc&utm_campaign=sama_search_riyadh_202610');
+        await screen.locator('[data-cta="hero_mri-riyadh_call"]').click();
+        await captured;
+        assert.equal(await screen.locator('[data-cta="hero_mri-riyadh_call"]').getAttribute('href'), 'tel:+966559617558');
+        const originalCommands = await screen.evaluate(() => window.dataLayer.map(command => Array.from(command)));
+        assert.equal(originalCommands.filter(([command, name]) => command === 'event' && name === 'phone_click').length, 1);
+        assert.equal(originalCommands.filter(([command, name]) => command === 'event' && name === 'conversion').length, 1);
+        assert.equal((await fixture.db.query('select count(*)::int as count from samascan_crm.contact_events')).rows[0].count, 0, 'contact action and analytics continue while intake is still unresolved');
+        await releaseFirst();
+        await screen.goto(fixture.url + '/contact');
+        await screen.waitForFunction(() => sessionStorage.getItem('samascan-contact-pending-v2') === null);
+        const saved = await fixture.db.query('select event_id,occurred_at,time_source from samascan_crm.contact_events where event_id=$1', [firstPayload.event_id]);
+        assert.equal(saved.rows.length, 1);
+        assert.equal(new Date(saved.rows[0].occurred_at).getTime(), new Date(firstPayload.occurred_at).getTime());
+        assert.equal(saved.rows[0].time_source, 'client');
+        const afterRetry = await screen.evaluate(() => window.dataLayer.map(command => Array.from(command)));
+        assert.equal(afterRetry.filter(([command, name]) => command === 'event' && ['phone_click', 'conversion'].includes(name)).length, 0, 'private event retries cannot replay acquisition events');
+        const direct = { ...firstPayload, event_id: crypto.randomUUID(), occurred_at: new Date().toISOString(), attribution: {
+          channel: 'direct', source: 'direct', medium: '', campaign: '', content: '', landingPage: '/contact', referrerHost: '',
+        } };
+        assert.equal((await screen.request.post(fixture.url + '/api/contact-events', { headers: { Origin: fixture.url }, data: direct })).status(), 200);
+        await screen.goto(fixture.url + '/dashboard');
+        await screen.locator('#admin-username').fill('admin');
+        await screen.locator('#admin-password').fill(fixture.password);
+        await screen.locator('.admin-login button').click();
+        await screen.waitForURL(fixture.url + '/dashboard');
+        await screen.goto(fixture.url + '/dashboard?view=ads');
+        await screen.getByRole('heading', { name: 'القياس اليومي المحفوظ', exact: true }).waitFor();
+        assert.equal(await screen.getByLabel('نطاق قياس التواصل').inputValue(), 'sama_campaign');
+        const phoneCard = screen.locator('.contact-metrics-grid .metric').filter({ hasText: 'ضغطات اتصال أولي' });
+        assert.equal(await phoneCard.locator('.metric-value').innerText(), '1');
+        const allResponse = screen.waitForResponse(response => {
+          if (!response.url().endsWith('/api/dashboard/crm')) return false;
+          const body = response.request().postDataJSON();
+          return body.action === 'contact_metrics' && body.payload.scope === 'all';
+        });
+        await screen.getByLabel('نطاق قياس التواصل').selectOption('all');
+        assert.equal((await (await allResponse).json()).data.scope, 'all');
+        await screen.waitForFunction(() => [...document.querySelectorAll('.contact-metrics-grid .metric')].some(card => card.textContent.includes('ضغطات اتصال أولي') && card.querySelector('.metric-value').textContent === '2'));
+        assert.equal(await screen.locator('.contact-metrics-grid .metric').filter({ hasText: 'جلسات بدأت التواصل' }).locator('.metric-value').innerText(), '1');
+        assert.doesNotMatch(await screen.locator('.contact-campaign').innerText(), /٥٠ ريال/);
+      } finally { await measurement.close(); }
+    });
+
     // Real browser form -> Next -> original Edge handler -> disposable SQL.
     await page.goto(fixture.url + '/contact');
     const footer = page.locator('.site-footer');
