@@ -11,6 +11,67 @@
 .contact-monitor-status,.contact-monitor-footnote { color:#526779;font-size:13px;line-height:1.9;margin:0; }
 .contact-metrics-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px; }
 .contact-metrics-grid .metric p { color:#526779;font-size:12px;line-height:1.8;margin:9px 0 0; }
+.contact-overview {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.contact-overview > .panel-title {
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.contact-overview-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.contact-overview-kpis .metric {
+  min-width: 0;
+  padding: 16px;
+}
+.contact-overview-kpis .metric-top {
+  align-items: start;
+  gap: 8px;
+}
+.contact-overview-kpis .metric-top svg {
+  flex-shrink: 0;
+  color: #087b8c;
+}
+.contact-overview-kpis .metric p {
+  margin: 4px 0 0;
+  color: #526779;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.contact-overview-reconciliation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.contact-overview-reconciliation article {
+  flex: 1 1 255px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #dce9ee;
+  border-radius: 12px;
+  background: #f5fafb;
+}
+.contact-overview-reconciliation h3 {
+  margin: 0;
+  color: #214b5d;
+  font-size: 14px;
+}
+.contact-overview-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 7px 0;
+  color: #214b5d;
+  font-size: 13px;
+}
+.contact-overview-values strong { font-size: 17px; }
+.contact-overview-reconciliation small { color: #526779; }
 .contact-table-wrap { overflow-x:auto; }
 .contact-results-table { width:100%;border-collapse:collapse;text-align:right;min-width:720px;font-size:13px; }
 .contact-results-table th,.contact-results-table td { padding:13px 10px;border-bottom:1px solid #e6edf0;vertical-align:middle; }
@@ -35,3 +96,11 @@
 .contact-daily-note { color:#526779;font-size:12px;line-height:1.9;margin:14px 0 0; }
 @media(max-width:900px) { .contact-campaign { align-items:stretch;flex-direction:column;gap:14px; }.contact-metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:480px) { .contact-metrics-grid { gap:10px; }.contact-metrics-grid .metric { padding:14px; }.contact-metrics-grid .metric-top { font-size:12px;gap:7px; }.contact-monitor-toolbar .button { flex:1;justify-content:center; }.contact-monitor-toolbar label { flex:1; } }
+@media (max-width: 1000px) {
+  .contact-overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .contact-overview-kpis { gap: 8px; }
+  .contact-overview-kpis .metric { padding: 12px; }
+  .contact-overview-kpis .metric-top { font-size: 12px; }
+}
