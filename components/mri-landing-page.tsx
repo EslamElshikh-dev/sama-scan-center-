@@ -97,7 +97,7 @@ export function MriLandingPage({ content }: { content: ServicePageContent }) {
                 </a>
               </div>
               <Link className={styles.formLink} href={booking} data-cta="hero_mri-riyadh_booking">اطلب أقرب موعد للرنين <Icon name="arrow" width="17" height="17" /></Link>
-              <div className={styles.heroHours}><Icon name="clock" width="17" height="17" /><span>{openingHours.weekdaysLabel} · ٩ صباحًا – ٩ مساءً</span></div>
+              <div className={styles.heroHours}><Icon name="clock" width="17" height="17" /><span>{openingHours.weekdaysLabel} · ٩ صباحًا – ٩ مساءً. طلبات الحجز عبر الموقع متاحة خارج الدوام.</span></div>
             </div>
             <figure className={styles.heroVisual}>
               <div className={styles.photoFrame}>

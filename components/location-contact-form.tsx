@@ -106,7 +106,7 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
           <option value="" disabled>اختر الفحص</option>{bookingServices.map(s => <option key={s.slug} value={s.exam}>{s.exam}</option>)}
         </select></label>
         {selectedService ? <div className={styles.selectedPrice} id="booking-selected-price" aria-live="polite"><ServicePrice slug={selectedService.slug} /></div> : null}
-        <label><span>الموعد المفضل</span><select name="schedule_preference" value={schedulePreference} onChange={event => setSchedulePreference(event.target.value)}>
+        <label><span>الموعد المفضل</span><select name="schedule_preference" aria-label="الموعد المفضل" value={schedulePreference} onChange={event => setSchedulePreference(event.target.value)}>
           <option value="earliest">أقرب موعد متاح</option>
           <option value="preferred">أختار يومًا وفترة</option>
         </select></label>
