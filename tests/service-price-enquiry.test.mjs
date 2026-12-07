@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { enquiryServiceSlug, priceEnquiryAnswer } from '../lib/service-prices.ts';
+import { enquiryServiceSlug, priceEnquiryAnswer, serviceWhatsappUrl } from '../lib/service-prices.ts';
 
 test('price questions use the announced amount before general preparation advice', () => {
   for (const [question, price] of [['كم سعر الرنين؟', 600], ['تكلفة الأشعة التلفزيونية', 190], ['بكم سونار ٤D؟', 250], ['سعر دوبلكس', 250], ['MRI price', 600], ['سعر التليفزيونية', 190]]) {
@@ -23,4 +23,18 @@ test('ambiguous or unknown contexts never silently choose a price', () => {
   assert.equal(enquiryServiceSlug('السعر؟', 'unknown'), undefined);
   assert.equal(enquiryServiceSlug('سعر الرنين والسونار', 'mri-riyadh'), undefined);
   assert.ok(!priceEnquiryAnswer('سعر الأشعة المقطعية؟', 'mri-riyadh').includes('600'));
+});
+
+test('booking and price enquiries retain the service, advertised amount and reception number', () => {
+  for (const [slug, title, amount] of [['mri-riyadh', 'الرنين المغناطيسي', 600], ['ultrasound-riyadh', 'السونار', 190]]) {
+    const booking = new URL(serviceWhatsappUrl(slug, title, '+966559617558'));
+    const price = new URL(serviceWhatsappUrl(slug, title, '+966559617558', 'price'));
+    for (const url of [booking, price]) {
+      assert.equal(url.origin + url.pathname, 'https://wa.me/966559617558');
+      assert.ok(url.searchParams.get('text').includes(title));
+      assert.ok(url.searchParams.get('text').includes(`${amount} ريال`));
+    }
+    assert.match(booking.searchParams.get('text'), /أريد حجز/);
+    assert.doesNotMatch(price.searchParams.get('text'), /حجز/);
+  }
 });

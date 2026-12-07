@@ -9,7 +9,7 @@ import { ServiceEditorialNote } from "@/components/service-editorial-note";
 import { ServiceResources } from "@/components/service-resources";
 import { ServicePrice } from "@/components/service-price";
 import { UltrasoundChoices } from "@/components/ultrasound-choices";
-import { getServicePrice, servicePriceMessage } from "@/lib/service-prices";
+import { getServicePrice, serviceWhatsappUrl } from "@/lib/service-prices";
 import { openingHours, services, site } from "@/lib/site";
 import styles from "./mri-landing-page.module.css";
 
@@ -24,7 +24,8 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
   const { service } = content;
   const url = `${site.siteUrl}/services/${service.slug}`;
   const booking = `/contact?service=${service.slug}#booking-form`;
-  const whatsapp = `https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(servicePriceMessage(service.slug, service.shortTitle))}`;
+  const whatsapp = serviceWhatsappUrl(service.slug, service.shortTitle, site.phoneE164);
+  const priceWhatsapp = serviceWhatsappUrl(service.slug, service.shortTitle, site.phoneE164, "price");
 
   return (
     <main id="main-content" className={styles.page}>
@@ -93,10 +94,10 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
                   <Icon name="call" width="22" height="22" /><span>اتصل لتأكيد الموعد <b dir="ltr">0559617558</b></span>
                 </a>
                 <a className={`${styles.button} ${styles.whatsappButton}`} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="hero_ultrasound-riyadh_whatsapp">
-                  <Icon name="whatsapp" width="23" height="23" /><span>اسأل عبر واتساب <b>السعر وأقرب موعد</b></span>
+                  <Icon name="whatsapp" width="23" height="23" /><span>اطلب موعدًا <b>عبر واتساب</b></span>
                 </a>
               </div>
-              <Link className={styles.formLink} href={booking} data-cta="hero_ultrasound-riyadh_booking">تفضّل إرسال طلب حجز؟ <Icon name="arrow" width="17" height="17" /></Link>
+              <Link className={styles.formLink} href={booking} data-cta="hero_ultrasound-riyadh_booking">اطلب أقرب موعد للسونار <Icon name="arrow" width="17" height="17" /></Link>
               <div className={styles.heroHours}><Icon name="clock" width="17" height="17" /><span>{openingHours.weekdaysLabel} · ٩ صباحًا – ٩ مساءً</span></div>
             </div>
             <figure className={styles.heroVisual}>
@@ -132,7 +133,7 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
               <h3>كم سعر السونار؟</h3>
               <ServicePrice slug={service.slug} />
               <p>اذكر اسم السونار والمنطقة المطلوبة كما وردا في طلب الطبيب لتأكيد تفاصيل الفحص وما يشمله السعر قبل الموعد.</p>
-              <a className={styles.textLink} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_ultrasound-riyadh_price_whatsapp">استفسر عن سعر فحصك <Icon name="arrow" width="17" height="17" /></a>
+              <a className={styles.textLink} href={priceWhatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_ultrasound-riyadh_price_whatsapp">استفسر عن سعر فحصك <Icon name="arrow" width="17" height="17" /></a>
             </article>
             <article className={styles.bookingCard}>
               <span className={styles.cardIcon}><Icon name="clock" width="25" height="25" /></span>
@@ -185,11 +186,11 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
         </div>
       </section>
 
-      <section className={styles.finalCta} aria-labelledby="ultrasound-booking-title"><div className={`container ${styles.finalCtaInner}`}><div><span className={styles.eyebrow}>خطوتك التالية</span><h2 id="ultrasound-booking-title">لديك طلب سونار؟ <span>خلّنا نوضح لك التفاصيل</span></h2><p>اذكر اسم الفحص والمنطقة المطلوبة، واسأل عن السعر والموعد والتحضير في تواصل واحد.</p></div><div className={styles.finalActions}><a className={`${styles.button} ${styles.lightButton}`} href={site.phoneDial} data-cta="service_ultrasound-riyadh_call"><Icon name="call" width="21" height="21" /> اتصل بسما سكان</a><a className={`${styles.button} ${styles.whatsappButton}`} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_ultrasound-riyadh_whatsapp"><Icon name="whatsapp" width="22" height="22" /> اسأل عن السعر والموعد</a><Link className={styles.formLink} href={booking} data-cta="service_ultrasound-riyadh_final_booking">أرسل طلب حجز <Icon name="arrow" width="17" height="17" /></Link></div></div></section>
+      <section className={styles.finalCta} aria-labelledby="ultrasound-booking-title"><div className={`container ${styles.finalCtaInner}`}><div><span className={styles.eyebrow}>خطوتك التالية</span><h2 id="ultrasound-booking-title">لديك طلب سونار؟ <span>خلّنا نوضح لك التفاصيل</span></h2><p>اذكر اسم الفحص والمنطقة المطلوبة، واسأل عن السعر والموعد والتحضير في تواصل واحد.</p></div><div className={styles.finalActions}><a className={`${styles.button} ${styles.lightButton}`} href={site.phoneDial} data-cta="service_ultrasound-riyadh_call"><Icon name="call" width="21" height="21" /> اتصل بسما سكان</a><a className={`${styles.button} ${styles.whatsappButton}`} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_ultrasound-riyadh_whatsapp"><Icon name="whatsapp" width="22" height="22" /> اطلب موعدًا عبر واتساب</a><Link className={styles.formLink} href={booking} data-cta="service_ultrasound-riyadh_final_booking">أرسل طلب حجز <Icon name="arrow" width="17" height="17" /></Link></div></div></section>
 
       <div className={`container ${styles.moreInfo}`}><span>خدمات أخرى في سما سكان</span><div>{services.filter(item => item.slug !== service.slug).map(item => <Link key={item.slug} href={`/services/${item.slug}`}>{item.shortTitle}<Icon name="arrow" width="15" height="15" /></Link>)}</div><details><summary>المراجع الطبية للمعلومات العامة</summary><ul>{content.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a></li>)}</ul></details></div>
 
-      <nav className={styles.mobileBar} aria-label="تواصل لحجز السونار"><a className={`${styles.button} ${styles.callButton}`} href={site.phoneDial} data-cta="service_ultrasound-riyadh_mobile_call"><Icon name="call" width="21" height="21" /><span>اتصال <small dir="ltr">0559617558</small></span></a><a className={`${styles.button} ${styles.whatsappButton}`} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_ultrasound-riyadh_mobile_whatsapp"><Icon name="whatsapp" width="22" height="22" /><span>واتساب <small>السعر والموعد</small></span></a></nav>
+      <nav className={styles.mobileBar} aria-label="تواصل لحجز السونار"><a className={`${styles.button} ${styles.callButton}`} href={site.phoneDial} data-cta="service_ultrasound-riyadh_mobile_call"><Icon name="call" width="21" height="21" /><span>اتصال <small dir="ltr">0559617558</small></span></a><a className={`${styles.button} ${styles.whatsappButton}`} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_ultrasound-riyadh_mobile_whatsapp"><Icon name="whatsapp" width="22" height="22" /><span>اطلب موعدًا <small>عبر واتساب</small></span></a></nav>
       <ServiceEditorialNote service={service} />
       <ServiceResources slug={service.slug} />
     </main>
