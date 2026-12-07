@@ -296,6 +296,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
     await page.locator('#booking-form [name="service"]').selectOption('سونار');
     const preferred = new Date(Date.now() + 86400000);
     if (preferred.getUTCDay() === 5) preferred.setUTCDate(preferred.getUTCDate() + 1);
+    await page.getByLabel('الموعد المفضل', { exact: true }).selectOption('preferred');
     await page.locator('#booking-form [name="date"]').fill(preferred.toISOString().slice(0, 10));
     await page.locator('#booking-form [name="period"]').selectOption('evening');
     await page.locator('#booking-form [name="consent"]').check();
@@ -311,6 +312,20 @@ test('mobile/desktop services, contact actions, real browser login and booking s
     await page.getByRole('heading', { name: 'وصل طلبك إلى الاستقبال' }).waitFor();
     const records = await fixture.db.query('select count(*)::int as count from samascan_crm.inquiries');
     assert.equal(records.rows[0].count, 1);
+
+    await t.test('earliest request reaches reception without selecting or reserving a time', async () => {
+      await page.goto(fixture.url + '/contact?service=mri-riyadh#booking-form');
+      const form = page.locator('#booking-form');
+      assert.equal(await form.locator('[name="schedule_preference"]').inputValue(), 'earliest');
+      assert.equal(await form.locator('[name="date"], [name="period"]').count(), 0);
+      await form.locator('[name="name"]').fill('موعد مرن معزول');
+      await form.locator('[name="phone"]').fill('0500000084');
+      await form.locator('[name="consent"]').check();
+      await form.getByRole('button', { name: 'إرسال طلب الحجز' }).click();
+      await page.getByRole('heading', { name: 'وصل طلبك إلى الاستقبال' }).waitFor();
+      const saved = await fixture.db.query("select count(*)::int as n from samascan_crm.inquiries where exam='رنين مغناطيسي' and requested_date is null and requested_period is null and stage='new'");
+      assert.equal(saved.rows[0].n, 1);
+    });
 
     await page.goto(fixture.url + '/dashboard');
     await page.locator('#admin-username').fill('release_reception');

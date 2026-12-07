@@ -28,6 +28,7 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
+  const [schedulePreference, setSchedulePreference] = useState("earliest");
   const [selectedExam, setSelectedExam] = useState(bookingServices.find(s => s.slug === initialService)?.exam ?? "");
   const selectedService = bookingServices.find(s => s.exam === selectedExam);
   const fallbackWhatsapp = selectedService ? serviceWhatsappUrl(selectedService.slug, selectedService.exam, site.phoneE164) : site.whatsapp;
@@ -41,9 +42,9 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
     if (!ready || submitting.current) return;
     setError("");
     const data = new FormData(event.currentTarget);
-    const requestedDate = String(data.get("date") ?? "");
-    const requestedPeriod = String(data.get("period") ?? "");
-    if (new Date(`${requestedDate}T12:00:00+03:00`).getUTCDay() === 5) {
+    const requestedDate = schedulePreference === "preferred" ? String(data.get("date") ?? "") : null;
+    const requestedPeriod = schedulePreference === "preferred" ? String(data.get("period") ?? "") : null;
+    if (requestedDate && new Date(`${requestedDate}T12:00:00+03:00`).getUTCDay() === 5) {
       setError("المركز مغلق يوم الجمعة. اختر يومًا من السبت إلى الخميس."); return;
     }
     const attribution = getSessionAttribution();
@@ -58,7 +59,7 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           request_id: requestId.current, name: data.get("name"), phone, exam: data.get("service"),
-          requested_date: requestedDate, requested_period: requestedPeriod, consent: data.get("consent") === "on",
+          schedule_preference: schedulePreference, requested_date: requestedDate, requested_period: requestedPeriod, consent: data.get("consent") === "on",
           company: data.get("company"), attribution: {
             channel: attribution.channel, source: attribution.source.slice(0, 128), medium: attribution.medium.slice(0, 128),
             campaign: attribution.campaign.slice(0, 128), content: attribution.content.slice(0, 128),
@@ -105,13 +106,17 @@ export function LocationContactForm({ initialService = "" }: { initialService?: 
           <option value="" disabled>اختر الفحص</option>{bookingServices.map(s => <option key={s.slug} value={s.exam}>{s.exam}</option>)}
         </select></label>
         {selectedService ? <div className={styles.selectedPrice} id="booking-selected-price" aria-live="polite"><ServicePrice slug={selectedService.slug} /></div> : null}
-        <div className="booking-preferences">
+        <label><span>الموعد المفضل</span><select name="schedule_preference" aria-label="الموعد المفضل" value={schedulePreference} onChange={event => setSchedulePreference(event.target.value)}>
+          <option value="earliest">أقرب موعد متاح</option>
+          <option value="preferred">أختار يومًا وفترة</option>
+        </select></label>
+        {schedulePreference === "preferred" && <div className="booking-preferences">
           <label><span>اليوم المفضل</span><input type="date" name="date" min={today || undefined} max={today ? maxDay.toISOString().slice(0, 10) : undefined} required /></label>
           <label><span>الفترة المفضلة</span><select name="period" aria-label="الفترة المفضلة" defaultValue="" required><option value="" disabled>اختر الفترة</option>{Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        </div>
+        </div>}
         <label className="booking-honeypot" aria-hidden="true"><span>الشركة</span><input name="company" tabIndex={-1} autoComplete="off" /></label>
       </div>
-      <p className="location-form-note" id="location-form-note">اليوم والفترة تفضيلات للحجز؛ يؤكد الاستقبال الموعد بعد مراجعة التوفر. الجمعة مغلق. لا تُرسل تقارير أو بيانات طبية حساسة هنا.</p>
+      <p className="location-form-note" id="location-form-note">يتواصل معك الاستقبال لتأكيد الموعد حسب التوفر. الجمعة مغلق. لا تُرسل تقارير أو بيانات طبية حساسة هنا.</p>
       <label className="booking-consent"><input type="checkbox" name="consent" required /><span>أوافق على حفظ بيانات هذا الطلب والتواصل معي لترتيب الموعد وفق <Link href="/privacy">سياسة الخصوصية</Link>.</span></label>
     </fieldset>
     {error && <p className="booking-error" role="alert">{error}</p>}

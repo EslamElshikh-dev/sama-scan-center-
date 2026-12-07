@@ -8,15 +8,23 @@ const schema = z.object({
   request_id: z.string().uuid(), name: z.string().trim().min(2).max(100),
   phone: z.string().trim().min(8).max(25),
   exam: z.enum(["رنين مغناطيسي", "سونار", "دوبلر", "سونار 3D / 4D"]),
-  requested_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  requested_period: z.enum(["morning", "afternoon", "evening"]),
   consent: z.literal(true), company: z.string().max(0).optional(),
   attribution: z.object({
     channel: z.enum(["google_business_profile", "google_ads", "google_organic", "social", "referral", "campaign", "direct"]),
     source: z.string().max(128), medium: z.string().max(128), campaign: z.string().max(128),
     content: z.string().max(128), landingPage: z.string().max(200), referrerHost: z.string().max(200),
   }),
-});
+}).and(z.union([
+  z.object({
+    schedule_preference: z.literal("earliest"),
+    requested_date: z.null(), requested_period: z.null(),
+  }),
+  z.object({
+    schedule_preference: z.literal("preferred").optional(),
+    requested_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    requested_period: z.enum(["morning", "afternoon", "evening"]),
+  }),
+]));
 
 export async function POST(request: Request) {
   if (!originOK(request)) return reply("forbidden", 403);
