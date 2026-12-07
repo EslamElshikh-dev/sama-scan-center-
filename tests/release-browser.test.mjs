@@ -291,6 +291,17 @@ test('mobile/desktop services, contact actions, real browser login and booking s
         await screen.waitForFunction(() => [...document.querySelectorAll('.contact-metrics-grid .metric')].some(card => card.textContent.includes('ضغطات اتصال أولي') && card.querySelector('.metric-value').textContent === '2'));
         assert.equal(await screen.locator('.contact-metrics-grid .metric').filter({ hasText: 'جلسات بدأت التواصل' }).locator('.metric-value').innerText(), '1');
         assert.doesNotMatch(await screen.locator('.contact-campaign').innerText(), /٥٠ ريال/);
+
+        await fixture.db.exec(`
+          insert into samascan_growth.gbp_monthly_metrics(month_start,complete,calls,chat_clicks,directions,website_clicks,views,google_bookings)
+          values (date_trunc('month',now() at time zone 'Asia/Riyadh')::date,false,9,2,7,3,42,0)
+        `);
+        await screen.goto(fixture.url + '/dashboard?view=google');
+        const profile = screen.getByRole('region', { name: 'أداء الملف التجاري على Google' });
+        await profile.getByText(/قراءة شهرية جزئية/).waitFor();
+        const profileCalls = profile.locator('article').filter({ hasText: 'ضغطات الاتصال' }).locator('.metric-value');
+        assert.equal(await profileCalls.innerText(), new Intl.NumberFormat('ar-SA').format(9));
+        await screen.getByRole('region', { name: 'الطلبات في CRM' }).getByText('طلبات من الملف التجاري', { exact: true }).waitFor();
       } finally { await measurement.close(); }
     });
 

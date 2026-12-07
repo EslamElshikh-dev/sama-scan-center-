@@ -9,5 +9,6 @@
   "20261010080739_booking_cost_measurement.sql": ["tests/booking-cost.integration.sql"],
   "20261031070040_gbp_post_outcomes.sql": ["tests/gbp-content-report.integration.sql"],
   "20261206203443_contact_measurement_accuracy.sql": ["tests/contact-measurement-accuracy.integration.sql"],
-  "20261207023114_earliest_booking_preference.sql": ["tests/earliest-booking.integration.sql"]
+  "20261207023114_earliest_booking_preference.sql": ["tests/earliest-booking.integration.sql"],
+  "20261207211157_profile_monthly_measurement.sql": ["tests/profile-monthly.integration.sql"]
 }
