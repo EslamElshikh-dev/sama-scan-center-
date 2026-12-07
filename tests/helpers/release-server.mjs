@@ -28,7 +28,7 @@ export async function startIsolatedReleaseServer() {
   }
   const key = readFileSync('lib/dashboard/session.ts', 'utf8').match(/const PUBLISHABLE_KEY = "([^"]+)"/)[1];
   const env = { get: name => ({ SUPABASE_URL: 'https://isolated.invalid', SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: key }), SUPABASE_SECRET_KEYS: '{"default":"isolated-test-only"}' })[name] };
-  const crmRPCs = new Set(['samascan_crm_api', 'samascan_booking_cost_api', 'samascan_contact_daily_api', 'samascan_contact_api', 'samascan_growth_api', 'samascan_referral_api', 'samascan_outcome_report', 'samascan_followup_api', 'samascan_conversion_api']);
+  const crmRPCs = new Set(['samascan_crm_api', 'samascan_booking_cost_api', 'samascan_contact_daily_api', 'samascan_contact_api', 'samascan_profile_performance', 'samascan_growth_api', 'samascan_referral_api', 'samascan_outcome_report', 'samascan_followup_api', 'samascan_conversion_api']);
   let rpcCount = 0;
   let blockedOutbound = 0;
   const rpc = async (url, options) => {

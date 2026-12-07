@@ -1,16 +1,17 @@
 "use client";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Bell, CalendarDays, ChevronLeft, CircleHelp, ExternalLink, Eye, Globe2, ImagePlus, Info, MapPin, MessageCircle, MousePointer2, Phone, Send, ShieldCheck, Sparkles, Target, TrendingUp, Megaphone, UsersRound, X, Search, Command, LogOut, HeartPulse } from "lucide-react";
+import { Bell, CalendarDays, ChevronLeft, CircleHelp, ExternalLink, Eye, Globe2, ImagePlus, Info, MapPin, MessageCircle, MousePointer2, Send, ShieldCheck, Sparkles, Target, TrendingUp, Megaphone, UsersRound, X, Search, Command, LogOut, HeartPulse } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { snapshot, percentChange } from "@/lib/dashboard/snapshot";
-import { GoogleComparisonChart, SearchChart, CompetitorMixChart } from "@/components/dashboard-charts";
+import { snapshot } from "@/lib/dashboard/snapshot";
+import { SearchChart, CompetitorMixChart } from "@/components/dashboard-charts";
 
 import GrowthWorkspace from "@/components/growth-workspace";
 import ContactMonitor from "@/components/crm/contact-monitor";
 import ContactOverview from "@/components/crm/contact-overview";
+import ProfilePerformance from "@/components/crm/profile-performance";
 import CRMWorkspace from "@/components/crm/workspace";
 import ReferralsWorkspace from "@/components/referrals/workspace";
 import type { ReferralView } from "@/lib/crm/referrals";
@@ -27,14 +28,7 @@ const tasks = [
 const format = (n: number, digits = 0) => new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(n);
 const date = (iso: string) => new Intl.DateTimeFormat("ar-SA", { calendar: "gregory", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 const periodLabel = (from: string, to: string) => `${date(from)} – ${date(to)}`;
-const gbp = snapshot.google;
 const search = snapshot.search;
-const stats = [
-  { title: "ضغطات الاتصال", key: "calls", icon: Phone, accent: true },
-  { title: "طلبات الاتجاهات", key: "directions", icon: MapPin },
-  { title: "مشاهدات الملف", key: "views", icon: Eye },
-  { title: "نقرات الموقع من الملف", key: "website", icon: MousePointer2 },
-] as const;
 const competitors = [
   { name: "الاستشاريون للأشعة CRC", kind: "مركز أشعة", focus: "العليا · الرياض", services: "الرنين، السونار، الأشعة المقطعية", strength: "طلب موعد بخطوات واضحة", href: "https://crc-scan.com/AR/main/home_4.aspx" },
   { name: "رادكير", kind: "مركز أشعة", focus: "عدة فروع بالرياض", services: "الرنين، السونار، الأشعة المقطعية", strength: "عرض واسع للخدمات والفروع", href: "https://radcarehealth.com/" },
@@ -43,7 +37,7 @@ const competitors = [
   { name: "أشعة مستشفى فقيه الرياض", kind: "قسم مستشفى", focus: "الرياض", services: "الرنين، السونار، الأشعة المقطعية", strength: "عرض تفاصيل الأجهزة والفحوصات", href: "https://dsfhriyadh.fakeeh.care/facilities/radiology" },
 ] as const;
 const overviewCards = [
-  { view: "google", icon: MapPin, label: "الملف التجاري", value: date(gbp.current.to), detail: "نهاية فترة التقرير المحفوظ", tone: "teal" },
+  { view: "google", icon: MapPin, label: "الملف التجاري", value: "الأداء والطلبات", detail: "ضغطات الاتصال وتفاعل Google وطلبات CRM", tone: "teal" },
   { view: "website", icon: Globe2, label: "أداء الموقع", value: date(search.through), detail: "تاريخ تقرير Search Console المحفوظ", tone: "blue" },
   { view: "ads", icon: Megaphone, label: "قياس الإعلانات", value: "التقرير اليومي", detail: "الضغطات والوارد وتكلفة الحجز", tone: "gold" },
   { view: "competitors", icon: UsersRound, label: "مشهد المنافسة", value: "5 جهات", detail: "3 مراكز أشعة وقسمان بمستشفيات", tone: "violet" },
@@ -51,11 +45,6 @@ const overviewCards = [
   { view: "publisher", icon: Send, label: "النشر الجماعي", value: "3 قنوات", detail: "جهّز منشورًا وعاين توزيعه على الصفحات", tone: "coral" },
   { view: "channels", icon: MessageCircle, label: "قنوات المركز", value: "13 منشورًا", detail: "سجل المنشورات الظاهرة في الملف وقت التقرير", tone: "slate" },
 ] as const;
-function Metric({title, value, previous, icon: Icon, accent = false}: {title:string;value:number;previous:number;icon:typeof Phone;accent?:boolean}) {
-  const delta = percentChange(value, previous);
-  return <article className={`metric ${accent ? "metric-accent" : ""}`}><div className="metric-top"><span>{title}</span><span className="metric-icon"><Icon size={19}/></span></div><strong className="metric-value" dir="ltr">{format(value)}</strong><div className="metric-change"><span className="delta positive" dir="ltr">+{format(delta ?? 0, 1)}% <TrendingUp size={13}/></span><span>{format(previous)} سابقًا</span></div></article>;
-}
-function PeriodNote() { return <div className="filterbar"><div className="period"><CalendarDays size={17}/><span>فترة الملف: {periodLabel(gbp.current.from, gbp.current.to)}</span></div><div className="filter-status"><span>تقرير موثق بتاريخ {date(snapshot.issued)} · بيانات محفوظة</span></div></div>; }
 export default function Dashboard({user}:{user:User}) {
   const allowed = (id:string) => canView(user.role,id);
   const [paletteOpen,setPaletteOpen]=useState(false);
@@ -136,19 +125,7 @@ export default function Dashboard({user}:{user:User}) {
           )}</div>
         </section>
       </>}
-      {view === "google" && <>
-        <PeriodNote/>
-        <div className="metrics-grid">{stats.map(s => <Metric key={s.key} title={s.title} value={gbp.current[s.key]} previous={gbp.previous[s.key]} icon={s.icon} accent={"accent" in s && s.accent}/>)}</div>
-        <section className="panel">
-          <div className="panel-title">
-            <div><h2>التفاعل مع الملف التجاري</h2><p>مقارنة فترتين من 32 يومًا</p></div>
-            <span className="source-tag">تقرير {date(snapshot.issued)}</span>
-          </div>
-          <div className="chart-legend"><span><i className="navy"/>الفترة السابقة</span><span><i className="cyan"/>الفترة الأحدث في التقرير</span></div>
-          <GoogleComparisonChart/>
-        </section>
-        <section className="panel data-table"><div className="panel-title"><div><h2>المقارنة التفصيلية</h2><p>{periodLabel(gbp.previous.from, gbp.previous.to)} مقابل {periodLabel(gbp.current.from, gbp.current.to)}</p></div></div><Table><TableHeader><TableRow><TableHead>المقياس</TableHead><TableHead>السابقة</TableHead><TableHead>الحالية</TableHead><TableHead>التغير</TableHead></TableRow></TableHeader><TableBody>{stats.map(s => <TableRow key={s.key}><TableCell>{s.title}</TableCell><TableCell>{format(gbp.previous[s.key])}</TableCell><TableCell>{format(gbp.current[s.key])}</TableCell><TableCell><span className="delta positive" dir="ltr">+{format(percentChange(gbp.current[s.key], gbp.previous[s.key]) ?? 0, 1)}%</span></TableCell></TableRow>)}</TableBody></Table><p className="small-note">ضغطات الاتصال ليست مكالمات مجابة، وطلبات الاتجاهات ليست زيارات مؤكدة. لم تدخل بيانات 27–29 سبتمبر غير المكتملة في هذه المقارنة.</p></section>
-      </>}
+      {view === "google" && <ProfilePerformance/>}
       {view === "website" && <><div className="filterbar"><div className="period"><CalendarDays size={17}/> Search Console حتى {date(search.through)}</div><span className="filter-status">آخر بيانات {date(search.through)}</span></div><div className="metrics-grid"><article className="metric metric-accent"><div className="metric-top">نقرات البحث <MousePointer2 size={19}/></div><strong className="metric-value">{format(search.clicks)}</strong><span className="small-note">حتى 29 سبتمبر</span></article><article className="metric"><div className="metric-top">مرات الظهور <Eye size={19}/></div><strong className="metric-value">{format(search.impressions)}</strong><span className="small-note">حتى 29 سبتمبر</span></article><article className="metric"><div className="metric-top">نسبة النقر <Target size={19}/></div><strong className="metric-value">{format(search.ctr,2)}%</strong><span className="small-note">النقرات ÷ الظهور</span></article><article className="metric"><div className="metric-top">متوسط الموضع <TrendingUp size={19}/></div><strong className="metric-value">{format(search.position,2)}</strong><span className="small-note">الأقل أفضل</span></article></div><section className="panel data-table"><div className="panel-title"><div><h2>مقارنة أسبوعين مكتملين</h2><p>{periodLabel(search.week.previous.from,search.week.previous.to)} مقابل {periodLabel(search.week.current.from,search.week.current.to)}</p></div></div><Table><TableHeader><TableRow><TableHead>المقياس</TableHead><TableHead>السابق</TableHead><TableHead>الأحدث</TableHead><TableHead>التغير</TableHead></TableRow></TableHeader><TableBody><TableRow><TableCell>ظهور الموقع</TableCell><TableCell>261</TableCell><TableCell>342</TableCell><TableCell><span className="delta positive" dir="ltr">+31.0%</span></TableCell></TableRow><TableRow><TableCell>نقرات البحث</TableCell><TableCell>10</TableCell><TableCell>5</TableCell><TableCell><span className="delta negative" dir="ltr">−50.0%</span></TableCell></TableRow></TableBody></Table><SearchChart/></section><section className="panel"><h2>التواصل من الموقع</h2><p className="small-note">زيارات الموقع وضغطات الهاتف وواتساب والاتجاهات داخله غير متاحة في التقرير الأخير. الأرقام أعلاه من البحث، وليست جلسات موقع أو حجوزات.</p></section></>}
       {view === "ads" && <ContactMonitor user={user} onNavigate={setView}/>}
       {view === "competitors" && <><div className="section-intro"><span className="eyebrow">RIYADH · RADIOLOGY LANDSCAPE</span><h2>خمس جهات تقدم فحوصات مماثلة بالرياض</h2><p>مقارنة الخدمات وطريقة عرضها في المواقع الرسمية.</p></div><div className="competitor-layout"><section className="panel competitor-summary"><div className="panel-title"><div><h2>توزيع جهات المقارنة</h2><p>حسب طبيعة الجهة</p></div><UsersRound size={20}/></div><CompetitorMixChart/><div className="mix-legend"><span><i className="cyan"/>3 مراكز أشعة</span><span><i className="navy"/>2 أقسام مستشفيات</span></div></section><section className="panel competitor-insight"><span className="eyebrow">فرصة سما سكان</span><h2>صفحة الخدمة المختصرة، مع تواصل فوري.</h2><p>ركّز في أول شاشة من كل فحص على اسمه، والتحضير المعتمد، وموقع المربع، وزر اتصال واضح. المنافسة على رحلة الحجز وسهولة الوصول، لا على عدد الخدمات وحده.</p><button className="button outline" onClick={()=>setView("improvements")}>استعرض خطة التحسين <Target size={16}/></button></section></div><div className="competitor-cards">{competitors.map((c,i)=><article className="competitor-card" key={c.name}><div className="competitor-top"><span className="competitor-rank">{String(i+1).padStart(2,"0")}</span><span className="badge neutral">{c.kind}</span></div><h3>{c.name}</h3><p className="competitor-place"><MapPin size={14}/>{c.focus}</p><div className="competitor-service">{c.services}</div><div className="competitor-bottom"><span>{c.strength}</span><a href={c.href} target="_blank" rel="noreferrer" aria-label={`زيارة موقع ${c.name}`}><ExternalLink size={16}/></a></div></article>)}</div></>}
@@ -164,6 +141,6 @@ export default function Dashboard({user}:{user:User}) {
       <MobileDock view={view} role={user.role} onSelect={setView}/>
       {paletteOpen&&<RoutePalette role={user.role} onClose={()=>setPaletteOpen(false)} onSelect={setView}/>}
       <Dialog open={distribution} onOpenChange={setDistribution}><DialogContent dir="rtl" className="review-dialog"><DialogHeader><DialogTitle>معاينة النشر الجماعي</DialogTitle><DialogDescription>تصور طريقة توزيع المنشور على القنوات المختارة.</DialogDescription></DialogHeader><div className="review-text">{body}</div><div className="review-targets">{targets.map(t=><div key={t}><span className="platform-dot">{t.slice(0,1)}</span><span>{t}<small>معاينة الصفحة</small></span><span className="badge neutral">معاينة</span></div>)}</div><button className="button primary" onClick={()=>setDistribution(false)}>إغلاق المعاينة</button></DialogContent></Dialog>
-      <Dialog open={help} onOpenChange={setHelp}><DialogContent dir="rtl" className="method-dialog"><DialogHeader><DialogTitle>قراءة الأرقام بدقة</DialogTitle><DialogDescription>{snapshot.source}</DialogDescription></DialogHeader><dl><dt>ضغطات الاتصال</dt><dd>ضغط على زر الهاتف في الملف التجاري، ولا يثبت الرد أو الحجز.</dd><dt>طلبات الاتجاهات</dt><dd>طلب إرشادات الوصول؛ لا يثبت زيارة المركز.</dd><dt>نقرات المحادثة</dt><dd>9 ضغطات في ملف Google خلال سبتمبر حتى 29 منه؛ ليست قياسًا لواتساب الموقع.</dd><dt>نسب التحسن</dt><dd>مقارنة فترتين مكتملتين من 32 يومًا: 25 يوليو إلى 25 أغسطس و26 أغسطس إلى 26 سبتمبر. النسبة هي الفرق ÷ القيمة السابقة × 100.</dd><dt>بحث الموقع</dt><dd>بيانات Search Console حتى 29 سبتمبر، وفترة مختلفة عن مقارنة الملف التجاري. لا نجمع النقرات كمستخدمين فريدين.</dd></dl></DialogContent></Dialog>
+      <Dialog open={help} onOpenChange={setHelp}><DialogContent dir="rtl" className="method-dialog"><DialogHeader><DialogTitle>قراءة الأرقام بدقة</DialogTitle><DialogDescription>مصادر الأرقام المعروضة في لوحة الأداء.</DialogDescription></DialogHeader><dl><dt>ضغطات الاتصال</dt><dd>مرات الضغط على زر الهاتف في الملف التجاري.</dd><dt>حجوزات Google</dt><dd>حجوزات اكتملت من خلال مزوّد حجز مرتبط بملف Google.</dd><dt>طلبات CRM</dt><dd>الطلبات المسجلة لدى المركز، وتُعرض نتائجها حسب تاريخ تسجيلها بتوقيت الرياض.</dd><dt>بحث الموقع</dt><dd>يعرض تبويب أداء الموقع فترة تقرير Search Console المحفوظ.</dd></dl></DialogContent></Dialog>
   </SidebarProvider>;
 }

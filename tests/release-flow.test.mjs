@@ -98,6 +98,13 @@ test('admin, reception and marketing permissions are enforced by the database th
     assert.equal(aggregate.status, 200, action);
     assert.doesNotMatch(await aggregate.text(), /"(?:password_hash|token_hash|name|note)"|"phone":\s*"[+0-9]/);
   }
+  const adminProfile = await crm(admin, 'profile_performance');
+  assert.equal(adminProfile.status, 200);
+  assert.ok((await adminProfile.json()).data.periods[0].crm);
+  const marketingProfile = await crm(marketing, 'profile_performance');
+  assert.equal(marketingProfile.status, 200);
+  assert.equal((await marketingProfile.json()).data.periods[0].crm, null);
+  assert.equal((await crm(reception, 'profile_performance')).status, 403);
   assert.equal((await crm(marketing, 'list', { entity: 'contacts' })).status, 403);
   const team = await (await crm(admin, 'list', { entity: 'team' })).json();
   const staff = team.rows.find(row => row.username === 'release_marketing');
