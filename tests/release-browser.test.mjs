@@ -294,9 +294,19 @@ test('mobile/desktop services, contact actions, real browser login and booking s
 
         await fixture.db.exec(`
           insert into samascan_growth.gbp_monthly_metrics(month_start,complete,calls,chat_clicks,directions,website_clicks,views,google_bookings)
-          values (date_trunc('month',now() at time zone 'Asia/Riyadh')::date,false,9,2,7,3,42,0)
+          values (date_trunc('month',now() at time zone 'Asia/Riyadh')::date,false,9,2,7,3,42,0);
+          insert into samascan_growth.gbp_daily_metrics(day,call_clicks,direction_requests)
+          values ((now() at time zone 'Asia/Riyadh')::date - 1,0,4);
         `);
         await screen.goto(fixture.url + '/dashboard?view=google');
+        const daily = screen.getByRole('region', { name: 'المؤشرات اليومية للملف التجاري' });
+        await daily.getByRole('table').waitFor();
+        const yesterdayCells = daily.locator('tbody tr').nth(1).getByRole('cell');
+        const format = new Intl.NumberFormat('ar-SA');
+        assert.deepEqual((await yesterdayCells.allTextContents()).slice(0, 3), [format.format(0), '—', format.format(4)]);
+        await screen.getByLabel('عدد الأيام').selectOption('7');
+        await screen.waitForFunction(() => document.querySelectorAll('[aria-label="المؤشرات اليومية للملف التجاري"] tbody tr').length === 7);
+        await screen.getByRole('button', { name: 'شهري', exact: true }).click();
         const profile = screen.getByRole('region', { name: 'أداء الملف التجاري على Google' });
         await profile.getByText(/قراءة شهرية جزئية/).waitFor();
         const profileCalls = profile.locator('article').filter({ hasText: 'ضغطات الاتصال' }).locator('.metric-value');
