@@ -105,6 +105,16 @@ test('admin, reception and marketing permissions are enforced by the database th
   assert.equal(marketingProfile.status, 200);
   assert.equal((await marketingProfile.json()).data.periods[0].crm, null);
   assert.equal((await crm(reception, 'profile_performance')).status, 403);
+  const adminDaily = await crm(admin, 'profile_daily_performance', { days: 7 });
+  assert.equal(adminDaily.status, 200);
+  const dailyDays = (await adminDaily.json()).data.days;
+  assert.equal(dailyDays.length, 7);
+  assert.equal(dailyDays[0].google, null);
+  assert.deepEqual(dailyDays[0].crm, { requests: 0, phone_requests: 0, whatsapp_requests: 0, confirmed: 0 });
+  const marketingDaily = await crm(marketing, 'profile_daily_performance');
+  assert.equal(marketingDaily.status, 200);
+  assert.equal((await marketingDaily.json()).data.days[0].crm, null);
+  assert.equal((await crm(reception, 'profile_daily_performance')).status, 403);
   assert.equal((await crm(marketing, 'list', { entity: 'contacts' })).status, 403);
   const team = await (await crm(admin, 'list', { entity: 'team' })).json();
   const staff = team.rows.find(row => row.username === 'release_marketing');

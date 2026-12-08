@@ -33,6 +33,22 @@ type ProfilePeriod = {
 
 type ProfileReport = { periods: ProfilePeriod[]; updatedAt: string };
 
+type DailyGoogleMetrics = {
+  call_clicks: number | null;
+  messaging_clicks: number | null;
+  direction_requests: number | null;
+};
+
+type DailyProfileRequests = {
+  phone_requests: number;
+  whatsapp_requests: number;
+  requests: number;
+  confirmed: number;
+};
+
+type ProfileDay = { day: string; google: DailyGoogleMetrics | null; crm: DailyProfileRequests | null };
+type DailyProfileReport = { days: ProfileDay[]; latestCapturedAt: string | null; updatedAt: string };
+
 const googleMetrics = [
   { key: "calls", name: "ضغطات الاتصال", icon: Phone },
   { key: "chat_clicks", name: "ضغطات زر المحادثة", icon: MessageCircle },
@@ -55,8 +71,89 @@ const month = new Intl.DateTimeFormat("ar-SA", { calendar: "gregory", month: "lo
 const fromDay = (day: string) => `${day}T12:00:00+03:00`;
 const monthLabel = (day: string) => month.format(new Date(fromDay(day)));
 const rangeLabel = (period: ProfilePeriod) => `${displayDate(fromDay(period.from), false)} – ${displayDate(fromDay(period.to), false)}`;
+const dailyCount = (value?: number | null) => value == null ? <span aria-label="بانتظار البيانات">—</span> : number.format(value);
 
 export default function ProfilePerformance() {
+  const [view, setView] = useState<"daily" | "monthly">("daily");
+
+  return <>
+    <div className="contact-monitor-toolbar" role="group" aria-label="فترة أداء الملف التجاري">
+      <button type="button" className={view === "daily" ? "button" : "button outline"} aria-pressed={view === "daily"} onClick={() => setView("daily")}>يومي</button>
+      <button type="button" className={view === "monthly" ? "button" : "button outline"} aria-pressed={view === "monthly"} onClick={() => setView("monthly")}>شهري</button>
+    </div>
+    {view === "daily" ? <DailyProfilePerformance/> : <MonthlyProfilePerformance/>}
+  </>;
+}
+
+function DailyProfilePerformance() {
+  const [report, setReport] = useState<DailyProfileReport | null>(null);
+  const [days, setDays] = useState(14);
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    crmRequest<{ data: DailyProfileReport }>("profile_daily_performance", { days }, controller.signal)
+      .then(response => {
+        if (controller.signal.aborted) return;
+        setReport(response.data);
+        setError(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [days, revision]);
+
+  const visible = report?.days.length === days ? report : null;
+  const showRequests = Boolean(visible?.days[0]?.crm);
+
+  return <section className="panel contact-overview" aria-labelledby="profile-daily-title">
+    <div className="panel-title">
+      <div><h2 id="profile-daily-title">أداء الملف التجاري يوميًا</h2><p>بتوقيت الرياض</p></div>
+      <div className="contact-monitor-toolbar">
+        <label>عدد الأيام
+          <select value={days} onChange={event => { setDays(Number(event.target.value)); setError(false); }}>
+            {[7, 14, 30].map(count => <option key={count} value={count}>{number.format(count)} يومًا</option>)}
+          </select>
+        </label>
+        <button type="button" className="button outline" onClick={() => { setRevision(value => value + 1); setError(false); }}><RefreshCw size={16}/> تحديث القياس</button>
+      </div>
+    </div>
+    {error && <p className="contact-monitor-status" role="alert">تعذّر تحديث القياس.{visible && " تظهر القراءة السابقة."}</p>}
+    {!visible && !error && <p className="contact-monitor-status" role="status">جارٍ تحميل القياس اليومي…</p>}
+    {visible && <>
+      <p className="contact-monitor-status">
+        {visible.latestCapturedAt ? `آخر استيراد من Google ${displayDate(visible.latestCapturedAt)}` : "بانتظار بيانات Google لهذه الفترة."}
+        {showRequests && ` · آخر قراءة للطلبات ${displayDate(visible.updatedAt)}`}
+      </p>
+      <div className="crm-table-wrap" tabIndex={0} role="region" aria-label="المؤشرات اليومية للملف التجاري">
+        <table className="crm-table">
+          <colgroup span={1}/><colgroup span={3}/>{showRequests && <colgroup span={4}/>}
+          <thead>
+            <tr><th scope="col" rowSpan={2}>اليوم</th><th scope="colgroup" colSpan={3}>ملف Google التجاري</th>
+              {showRequests && <th scope="colgroup" colSpan={4}>الطلبات المنسوبة للملف في CRM</th>}
+            </tr>
+            <tr>
+              <th scope="col">ضغطات الاتصال</th><th scope="col">ضغطات المحادثة</th><th scope="col">طلبات الاتجاهات</th>
+              {showRequests && <><th scope="col">طلبات اتصال</th><th scope="col">طلبات واتساب</th><th scope="col">إجمالي الطلبات</th><th scope="col">لها موعد مؤكّد</th></>}
+            </tr>
+          </thead>
+          <tbody>{visible.days.map(({ day, google, crm }) => <tr key={day}>
+            <th scope="row"><time dateTime={day}>{displayDate(fromDay(day), false)}</time></th>
+            <td>{dailyCount(google?.call_clicks)}</td><td>{dailyCount(google?.messaging_clicks)}</td><td>{dailyCount(google?.direction_requests)}</td>
+            {crm && <><td>{dailyCount(crm.phone_requests)}</td><td>{dailyCount(crm.whatsapp_requests)}</td><td>{dailyCount(crm.requests)}</td><td>{dailyCount(crm.confirmed)}</td></>}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p className="contact-monitor-status">Google يحسب ضغطات زر الاتصال والمحادثة وطلبات الاتجاهات. تظهر علامة «—» عندما لا تتوفر قراءة من Google.
+        {showRequests && " تظهر طلبات CRM حسب يوم تسجيلها وطريقة التواصل المسجّلة."}
+      </p>
+    </>}
+  </section>;
+}
+
+function MonthlyProfilePerformance() {
   const [report, setReport] = useState<ProfileReport | null>(null);
   const [selection, setSelection] = useState("");
   const [revision, setRevision] = useState(0);

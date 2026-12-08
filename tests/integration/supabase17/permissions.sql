@@ -19,6 +19,8 @@ begin
       ('samascan_crm.inquiries', true),
       ('samascan_crm.tasks', true),
       ('samascan_growth.content', false),
+      ('samascan_growth.gbp_daily_ingest', false),
+      ('samascan_growth.gbp_daily_metrics', false),
       ('samascan_growth.gbp_monthly_metrics', false),
       ('samascan_growth.gbp_periods', false),
       ('samascan_growth.maps_observations', false),
@@ -46,6 +48,8 @@ begin
       ('samascan_crm.inquiries', true),
       ('samascan_crm.tasks', true),
       ('samascan_growth.content', false),
+      ('samascan_growth.gbp_daily_ingest', false),
+      ('samascan_growth.gbp_daily_metrics', false),
       ('samascan_growth.gbp_monthly_metrics', false),
       ('samascan_growth.gbp_periods', false),
       ('samascan_growth.maps_observations', false),
@@ -60,8 +64,10 @@ begin
       assert not has_schema_privilege(r,split_part(item.name,'.',1),'USAGE'), 'Private schema exposed';
     end loop;
     assert has_schema_privilege('service_role',split_part(item.name,'.',1),'USAGE'), 'Missing server schema usage';
-    foreach p in array array['SELECT','INSERT','UPDATE'] loop
-      assert has_table_privilege('service_role',item.name,p), 'Missing explicit server '||p||': '||item.name;
+    assert has_table_privilege('service_role',item.name,'SELECT'), 'Missing server SELECT: '||item.name;
+    foreach p in array array['INSERT','UPDATE'] loop
+      assert has_table_privilege('service_role',item.name,p) = (item.name <> 'samascan_growth.gbp_daily_ingest'),
+        'Incorrect server '||p||' grant: '||item.name;
     end loop;
     assert has_table_privilege('service_role',item.name,'DELETE')=item.can_delete, 'Unexpected server DELETE capability: '||item.name;
     foreach p in array array['TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'] loop

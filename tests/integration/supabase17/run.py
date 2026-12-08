@@ -27,8 +27,8 @@ def main():
             replay(case)
     replay("tests/integration/supabase17/permissions.sql")
     guard_self_tests("samascan_crm.contacts")
-    check("20 private tables rebuilt with RLS and exact per-role grants", sql(
-        "select count(*)=20 and bool_and(rowsecurity) from pg_tables where schemaname like 'samascan_%';") == "t")
+    check("22 private tables rebuilt with RLS and exact per-role grants", sql(
+        "select count(*)=22 and bool_and(rowsecurity) from pg_tables where schemaname like 'samascan_%';") == "t")
     check("SQL fixtures leave no customers or contact clicks", sql(
         "select (select count(*) from samascan_crm.contacts)=0 and (select count(*) from samascan_crm.contact_events)=0;") == "t")
     start_rest("rpc/samascan_public_content", {})
@@ -37,6 +37,8 @@ def main():
         for name, args in [("samascan_admin_auth", {"action": "login", "candidate_username": "admin", "candidate_password": password}),
                            ("samascan_crm_api", {"session_token": "0" * 64, "action": "summary"}),
                            ("samascan_profile_performance", {"session_token": "0" * 64, "action": "profile_performance"}),
+                           ("samascan_profile_daily_performance", {"session_token": "0" * 64, "action": "profile_daily_performance"}),
+                           ("samascan_profile_daily_import", {"ingest_token": "0" * 64, "days": []}),
                            ("samascan_contact_event_intake", {"payload": {}})]:
             denied = request("rpc/" + name, args, token, (401, 403))
             check(label + " denied private RPC " + name, denied.get("code") == "42501")
@@ -70,6 +72,15 @@ def main():
     check("private profile report over actual HTTP", profile.get("ok") is True
           and profile["data"]["periods"][0]["google"] is None
           and profile["data"]["periods"][0]["crm"]["profile_requests"] == 0)
+    daily = request("rpc/samascan_profile_daily_performance", {
+        "session_token": session, "action": "profile_daily_performance", "payload": {"days": 7}}, service)
+    check("private daily profile report distinguishes unimported Google data from zero CRM requests",
+          daily.get("ok") is True and len(daily["data"]["days"]) == 7
+          and daily["data"]["days"][0]["google"] is None
+          and daily["data"]["days"][0]["crm"]["requests"] == 0)
+    rejected_import = request("rpc/samascan_profile_daily_import", {"ingest_token": "0" * 64, "days": []}, service)
+    check("daily profile importer requires its own credential even over service transport",
+          rejected_import.get("code") == "credentials")
     request("rpc/samascan_admin_auth", {"action": "logout", "session_token": session}, service)
     revoked = request("rpc/samascan_crm_api", {"session_token": session, "action": "summary"}, service)
     check("logout revokes application access", revoked.get("code") == "credentials")
