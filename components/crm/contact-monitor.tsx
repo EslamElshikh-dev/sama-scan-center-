@@ -15,7 +15,8 @@ type Counts = { phone_clicks: number; whatsapp_clicks: number; phone_sessions: n
 export type MeasurementScope = "sama_campaign" | "all";
 export type ContactData = { from: string; to: string; scope: MeasurementScope; measurementVersion: number; updatedAt: string; metrics: Counts;
   daily: { day: string; phone_clicks: number; whatsapp_clicks: number; followup_clicks: number; contact_sessions: number;
-    booking_requests: number; ad_spend: number | null; spend_updated_at: string | null }[];
+    booking_requests: number; ad_spend: number | null; spend_updated_at: string | null;
+    received_calls?: number; received_whatsapp?: number; undated_received?: number }[];
   quality: { latest_received_at: string | null; latest_occurred_at: string | null; client_timed_events: number;
     server_timed_events: number; delayed_events: number; unassigned_paid_clicks: number };
   sources: (Counts & { channel: string })[];
@@ -35,12 +36,19 @@ function ReceivedContactForm({ reference, kind, onClose, onSaved }: {
 }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [form, setForm] = useState({ name: "", phone: "", exam: "", kind, channel: "unknown", campaign: "", reference });
+  const [receivedOn, setReceivedOn] = useState(riyadhDay);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const update = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
-    try { await crmRequest("contact_record", { request_id: requestId, ...form, campaign: form.channel === "google_ads" && !form.reference ? form.campaign : "" }); onSaved(); }
+    try {
+      await crmRequest("contact_record", {
+        request_id: requestId, ...form, received_on: receivedOn || null,
+        campaign: form.channel === "google_ads" && !form.reference ? form.campaign : "",
+      });
+      onSaved();
+    }
     catch (error) { setError(error instanceof Error ? error.message : "تعذّر الحفظ"); }
     finally { setBusy(false); }
   }
@@ -52,6 +60,7 @@ function ReceivedContactForm({ reference, kind, onClose, onSaved }: {
       <label className="crm-field"><span>اسم العميل *</span><input required minLength={2} maxLength={100} autoComplete="off" value={form.name} onChange={event => update("name", event.target.value)}/></label>
       <label className="crm-field"><span>رقم الجوال *</span><input required type="tel" inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" maxLength={25} autoComplete="off" value={form.phone} onChange={event => update("phone", event.target.value)}/></label>
       <label className="crm-field"><span>وسيلة التواصل الفعلية *</span><select value={form.kind} onChange={event => update("kind", event.target.value)}><option value="phone">اتصال وارد</option><option value="whatsapp">رسالة واتساب واردة</option></select></label>
+      <label className="crm-field"><span>يوم أول تواصل · الرياض</span><input type="date" aria-label="يوم أول تواصل" max={riyadhDay()} value={receivedOn} onChange={event => setReceivedOn(event.target.value)} /><small>اختر يوم وصول المكالمة أو الرسالة. اتركه فارغًا إذا كان غير معلوم.</small></label>
       <label className="crm-field"><span>الفحص المطلوب *</span><select required value={form.exam} onChange={event => update("exam", event.target.value)}><option value="">اختر الفحص</option>{["رنين مغناطيسي", "سونار", "دوبلر", "سونار 3D / 4D"].map(exam => <option key={exam}>{exam}</option>)}</select></label>
       <label className="crm-field"><span>مرجع التواصل · اختياري</span><input dir="ltr" maxLength={15} pattern="SC-[a-fA-F0-9]{12}" placeholder="SC-XXXXXXXXXXXX" value={form.reference} onChange={event => update("reference", event.target.value.toUpperCase())}/></label>
       <label className="crm-field"><span>كيف عرف المركز؟</span><select disabled={Boolean(form.reference)} value={form.channel} onChange={event => update("channel", event.target.value)}>{["unknown", "google_ads", "google_business_profile", "google_organic", "social", "referral", "direct"].map(channel => <option key={channel} value={channel}>{labels[channel]}</option>)}</select></label>
@@ -129,9 +138,14 @@ export default function ContactMonitor({ user, onNavigate }: { user: User; onNav
     {current ? <>
       <div className="contact-metrics-grid">{cards.map(card => <article className="metric" key={card.key}><div className="metric-top"><span>{card.label}</span><card.icon size={19}/></div><strong className="metric-value" dir="ltr">{current.metrics[card.key]}</strong><p>{card.note}</p></article>)}</div>
       <section className="panel"><div className="panel-title"><div><h2>القياس اليومي المحفوظ</h2><p>الاتصال والواتساب للتواصل الأولي، والمتابعة مستقلة. أعداد الجلسات لا تعني أشخاصًا مختلفين، ولا تُجمع مع الضغطات.</p></div></div>
-        <div className="contact-table-wrap"><table className="contact-results-table"><thead><tr><th>اليوم · الرياض</th><th>اتصال أولي</th><th>واتساب أولي</th><th>جلسات التواصل</th><th>متابعة</th><th>طلبات محفوظة</th>{scope === "sama_campaign" && <th>إنفاق Ads · ر.س</th>}</tr></thead><tbody>
-          {current.daily.map(day => <tr key={day.day}><th dir="ltr">{day.day}</th><td>{day.phone_clicks}</td><td>{day.whatsapp_clicks}</td><td>{day.contact_sessions}</td><td>{day.followup_clicks}</td><td>{day.booking_requests}</td>{scope === "sama_campaign" && <td>{day.ad_spend === null ? "غير متاح" : day.ad_spend.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{day.spend_updated_at && <small>تحديث {displayDate(day.spend_updated_at)}</small>}</td>}</tr>)}
-        </tbody></table></div><p className="crm-muted">الصفر يعني عدم وجود حدث محفوظ لهذا المؤشر. الإنفاق غير المحدث يظهر «غير متاح»؛ هذا الجدول لا يمثل إجمالي المكالمات أو الرسائل المستلمة في المركز.</p>
+        <div className="contact-table-wrap"><table className="contact-results-table"><thead><tr><th>اليوم · الرياض</th><th>ضغطة اتصال</th><th>ضغطة واتساب</th><th>جلسات التواصل</th><th>متابعة</th><th>نماذج حجز</th><th>اتصال وارد مسجّل</th><th>واتساب وارد مسجّل</th>{scope === "sama_campaign" && <th>إنفاق Ads · ر.س</th>}</tr></thead><tbody>
+          {current.daily.map(day => <tr key={day.day}>
+            <th dir="ltr">{day.day}{Boolean(day.undated_received) && <small dir="rtl">{day.undated_received} من الوارد بتاريخ الإدخال</small>}</th>
+            <td>{day.phone_clicks}</td><td>{day.whatsapp_clicks}</td><td>{day.contact_sessions}</td><td>{day.followup_clicks}</td><td>{day.booking_requests}</td>
+            <td>{day.received_calls ?? "—"}</td><td>{day.received_whatsapp ?? "—"}</td>
+            {scope === "sama_campaign" && <td>{day.ad_spend === null ? "غير متاح" : day.ad_spend.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{day.spend_updated_at && <small>تحديث {displayDate(day.spend_updated_at)}</small>}</td>}
+          </tr>)}
+        </tbody></table></div><p className="crm-muted">الوارد المسجّل يُحسب بيوم أول تواصل. الطلبات التي لم يُوثّق يوم وصولها تظهر بتاريخ إدخالها. «—» تعني أن القياس غير متاح.</p>
       </section>
       <details className="panel"><summary>فحص دقة التسجيل وتوقيته</summary><p>آخر حدث وصل للخادم: {current.quality.latest_received_at ? displayDate(current.quality.latest_received_at) : "لا توجد أحداث محفوظة في الفترة"}. وصل متأخرًا أكثر من دقيقة: {current.quality.delayed_events}. يُنسب الحدث لوقت الضغط المقبول، وتبقى إعادة إرساله بنفس المعرّف حدثًا واحدًا.</p><p>أحداث بوقت ضغط مسجل: {current.quality.client_timed_events}؛ بوقت استلام الخادم: {current.quality.server_timed_events}. التاريخ القديم يحتفظ بوقت استلامه؛ لا يُعاد اختراع وقت ضغط له.</p>{current.quality.unassigned_paid_clicks > 0 && <p>هناك {current.quality.unassigned_paid_clicks} ضغطة إعلانية بلا وسم حملة محدد؛ تظهر في «كل مصادر الموقع» ولا تُنسب لحملة سما بالتخمين.</p>}<p className="crm-muted">القياس يعتمد على تشغيل المتصفح للتسجيل واتصاله بالخادم؛ لا يقيس الضغطات التي لم تصل مطلقًا. حفظ الحدث يؤكد الضغطة، وطلب الحجز المحفوظ يؤكد وصول الطلب فقط.</p></details>
       <section className="panel"><div className="panel-title"><div><h2>مصدر الوصول ونتيجته</h2><p>الضغطات من الموقع فقط. التواصل والحجز من السجلات الفعلية للطلبات الواردة خلال الفترة، بتوقيت الرياض.</p></div></div>

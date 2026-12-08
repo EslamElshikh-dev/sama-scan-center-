@@ -4,7 +4,7 @@ export type BookingCostMetrics = { inquiries: number; calls: number; whatsapp: n
 export type BookingCostReport = {
   from: string; to: string; updatedAt: string; currency: "SAR"; campaignId: string; campaignKey: string;
   days: SpendDay[]; services: (BookingCostMetrics & { exam: string })[]; metrics: BookingCostMetrics;
-  gaps: { unassignedAds: number; otherCampaigns: number; unknownReceived: number };
+  gaps: { unassignedAds: number; otherCampaigns: number; unknownReceived: number; undatedReceived?: number };
   coveredDays: number; totalDays: number; snapshotDays: number; spend: number | null; costPerConfirmed: number | null;
 };
 export function recentClosedDays(days: number) {
