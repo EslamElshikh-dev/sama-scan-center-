@@ -144,6 +144,14 @@ test('mobile/desktop services, contact actions, real browser login and booking s
         const choicePage = await choiceContext.newPage();
         await choicePage.goto(`${fixture.url}/services/ultrasound-riyadh`);
         assert.match(await choicePage.locator('h1').innerText(), /أشعة تلفزيونية/);
+        for (const label of ['سونار البطن أو الحوض', 'سونار متابعة الحمل']) {
+          const link = choicePage.getByRole('link', { name: label, exact: true });
+          assert.equal(await link.isVisible(), true);
+          const destination = new URL(await link.getAttribute('href'));
+          assert.equal(destination.origin + destination.pathname, 'https://wa.me/966559617558');
+          assert.ok(destination.searchParams.get('text').includes(label));
+          assert.doesNotMatch(destination.searchParams.get('text'), /ريال/);
+        }
         await choicePage.locator('[data-cta="service_choice_3d-4d-ultrasound-riyadh"]').click();
         await choicePage.waitForURL(`${fixture.url}/services/3d-4d-ultrasound-riyadh`);
         const choices = choicePage.locator('[data-ultrasound-choices]');
