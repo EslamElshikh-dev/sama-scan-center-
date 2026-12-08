@@ -1,108 +1,46 @@
 const SAMA_PROFILE = "locations/12265962119006335138";
-const SAMA_SCOPE = "https://www.googleapis.com/auth/business.manage";
 const SAMA_TIMEZONE = "Asia/Riyadh";
-const SAMA_REFRESH_PROPERTY = "SAMA_GBP_REFRESH_TOKEN";
+const SAMA_INGEST_KEY_PROPERTY = "SAMA_GBP_INGEST_KEY";
 const SAMA_IMPORT_URL = "https://vddoeiggfcwllfxpirep.supabase.co/functions/v1/samascan-gbp-daily-import";
 
-// Register the exact URL returned here as the dedicated OAuth client's redirect URI.
-function samaGoogleCallbackUrl() {
-  return "https://script.google.com/macros/d/" + ScriptApp.getScriptId() + "/usercallback";
-}
-
-function startSamaGoogleAuthorization() {
-  const config = samaConfig_();
-  const state = ScriptApp.newStateToken()
-    .withMethod("finishSamaGoogleAuthorization")
-    .withTimeout(600)
-    .createToken();
-  const url = "https://accounts.google.com/o/oauth2/v2/auth?" + samaQuery_([
-    ["client_id", config.clientId],
-    ["redirect_uri", samaGoogleCallbackUrl()],
-    ["response_type", "code"],
-    ["scope", SAMA_SCOPE],
-    ["access_type", "offline"],
-    ["prompt", "consent"],
-    ["login_hint", "info@eslam-elshikh.com"],
-    ["state", state],
-  ]);
-  console.log(url);
-  return url;
-}
-
-function finishSamaGoogleAuthorization(event) {
-  const code = event?.parameter?.code;
-  if (event?.parameter?.error || !code) {
-    return HtmlService.createHtmlOutput("Sama Scan authorization was not completed.");
-  }
+// Run once during setup and register only the digest in the dashboard database.
+function prepareSamaIngestKey() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
   try {
-    const config = samaConfig_();
-    const token = samaToken_(config, {
-      grant_type: "authorization_code",
-      redirect_uri: samaGoogleCallbackUrl(),
-      code,
-    });
-    if (!token.refresh_token) throw new SamaSyncError("Google did not grant offline access.");
-    const imported = samaImport_(config, token.access_token);
-    PropertiesService.getUserProperties().setProperty(SAMA_REFRESH_PROPERTY, token.refresh_token);
-    const lock = LockService.getUserLock();
-    lock.waitLock(10000);
-    try {
-      if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === "syncSamaGoogleDaily")) {
-        ScriptApp.newTrigger("syncSamaGoogleDaily").timeBased().everyDays(1)
-          .atHour(9).inTimezone(SAMA_TIMEZONE).create();
-      }
-    } finally {
-      lock.releaseLock();
+    const properties = PropertiesService.getScriptProperties();
+    if (!properties.getProperty(SAMA_INGEST_KEY_PROPERTY)) {
+      const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").toLowerCase();
+      properties.setProperty(SAMA_INGEST_KEY_PROPERTY, key);
     }
-    return HtmlService.createHtmlOutput("Sama Scan scheduled. Imported " + imported + " Google days.");
-  } catch (error) {
-    const detail = error instanceof SamaSyncError ? error.message : "The request could not be completed.";
-    return HtmlService.createHtmlOutput("Sama Scan setup needs attention. " + detail);
+    const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, samaIngestKey_(), Utilities.Charset.UTF_8);
+    const hash = Array.from(digest, byte => (byte & 255).toString(16).padStart(2, "0")).join("");
+    console.log("Sama Scan intake key SHA-256 " + hash);
+    return hash;
+  } finally {
+    lock.releaseLock();
   }
 }
 
-function syncSamaGoogleDaily() {
-  const config = samaConfig_();
-  const props = PropertiesService.getUserProperties();
-  const refreshToken = props.getProperty(SAMA_REFRESH_PROPERTY);
-  if (!refreshToken) throw new SamaSyncError("Sama Scan Google authorization is required.");
-  const token = samaToken_(config, { grant_type: "refresh_token", refresh_token: refreshToken });
-  if (token.refresh_token) props.setProperty(SAMA_REFRESH_PROPERTY, token.refresh_token);
-  const imported = samaImport_(config, token.access_token);
-  console.log("Sama Scan imported " + imported + " Google days.");
+function enableSamaDailySync() {
+  const imported = syncSamaGoogleDaily();
+  const lock = LockService.getUserLock();
+  lock.waitLock(10000);
+  try {
+    if (!ScriptApp.getProjectTriggers().some(trigger => trigger.getHandlerFunction() === "syncSamaGoogleDaily")) {
+      ScriptApp.newTrigger("syncSamaGoogleDaily").timeBased().everyDays(1)
+        .atHour(9).inTimezone(SAMA_TIMEZONE).create();
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  console.log("Sama Scan daily synchronization is scheduled in Riyadh time.");
   return imported;
 }
 
-class SamaSyncError extends Error {}
-
-function samaConfig_() {
-  const props = PropertiesService.getScriptProperties();
-  const clientId = props.getProperty("SAMA_GBP_CLIENT_ID");
-  const clientSecret = props.getProperty("SAMA_GBP_CLIENT_SECRET");
-  const ingestKey = props.getProperty("SAMA_GBP_INGEST_KEY");
-  if (!clientId || !clientSecret || !/^[a-f0-9]{64}$/.test(ingestKey || "")) {
-    throw new SamaSyncError("Sama Scan connection settings are incomplete.");
-  }
-  return { clientId, clientSecret, ingestKey };
-}
-
-function samaToken_(config, payload) {
-  const response = UrlFetchApp.fetch("https://oauth2.googleapis.com/token", {
-    method: "post",
-    payload: { client_id: config.clientId, client_secret: config.clientSecret, ...payload },
-    muteHttpExceptions: true,
-    followRedirects: false,
-  });
-  const status = response.getResponseCode();
-  if (status !== 200) throw new SamaSyncError("Google authorization returned HTTP " + status + ".");
-  const data = JSON.parse(response.getContentText());
-  if (typeof data.access_token !== "string" || !data.access_token) {
-    throw new SamaSyncError("Google did not return an access token.");
-  }
-  return data;
-}
-
-function samaImport_(config, accessToken) {
+function syncSamaGoogleDaily() {
+  const ingestKey = samaIngestKey_();
+  const accessToken = ScriptApp.getOAuthToken();
   const now = Date.now();
   const query = samaQuery_([
     ["dailyMetrics", "CALL_CLICKS"],
@@ -116,23 +54,45 @@ function samaImport_(config, accessToken) {
     { headers: { Authorization: "Bearer " + accessToken }, muteHttpExceptions: true, followRedirects: false },
   );
   const googleStatus = google.getResponseCode();
-  if (googleStatus !== 200) throw new SamaSyncError("Google Performance returned HTTP " + googleStatus + ".");
+  if (googleStatus !== 200) {
+    const reason = samaGoogleErrorReason_(google);
+    throw new Error("Google Performance returned HTTP " + googleStatus + (reason ? " (" + reason + ")" : "") + ".");
+  }
 
   const response = UrlFetchApp.fetch(SAMA_IMPORT_URL, {
     method: "post",
     contentType: "application/json",
-    headers: { "X-Sama-Ingest-Key": config.ingestKey, "X-Sama-Profile": SAMA_PROFILE },
+    headers: { "X-Sama-Ingest-Key": ingestKey, "X-Sama-Profile": SAMA_PROFILE },
     payload: google.getContentText(),
     muteHttpExceptions: true,
     followRedirects: false,
   });
   const status = response.getResponseCode();
-  if (status !== 200) throw new SamaSyncError("Sama Scan dashboard returned HTTP " + status + ".");
+  if (status !== 200) throw new Error("Sama Scan dashboard returned HTTP " + status + ".");
   const result = JSON.parse(response.getContentText());
   if (result.ok !== true || !Number.isInteger(result.importedDays) || result.importedDays < 0) {
-    throw new SamaSyncError("Sama Scan did not confirm the import.");
+    throw new Error("Sama Scan did not confirm the import.");
   }
+  console.log("Sama Scan imported " + result.importedDays + " Google days.");
   return result.importedDays;
+}
+
+function samaIngestKey_() {
+  const key = PropertiesService.getScriptProperties().getProperty(SAMA_INGEST_KEY_PROPERTY);
+  if (!/^[a-f0-9]{64}$/.test(key || "")) {
+    throw new Error("Sama Scan dashboard intake key is missing or invalid.");
+  }
+  return key;
+}
+
+function samaGoogleErrorReason_(response) {
+  try {
+    const error = JSON.parse(response.getContentText()).error;
+    const reason = error.details?.find(detail => detail["@type"] === "type.googleapis.com/google.rpc.ErrorInfo")?.reason;
+    return /^[A-Z][A-Z_]{2,63}$/.test(reason || "") ? reason : "";
+  } catch {
+    return "";
+  }
 }
 
 function samaRangeDate_(endpoint, now, closedDaysAgo) {
