@@ -8,7 +8,7 @@ import { displayDate, type User } from "@/lib/crm/types";
 
 export type ContactDay = {
   day: string; reported_calls: number | null; reported_whatsapp: number | null;
-  recorded_calls: number; recorded_whatsapp: number; report_origin: "user_report" | "reception" | null;
+  recorded_calls: number; recorded_whatsapp: number; undated_received?: number; report_origin: "user_report" | "reception" | null;
   note: string | null; updated_at: string | null; version: number;
 };
 export type ContactDailyData = { from: string; to: string; days: ContactDay[] };
@@ -65,7 +65,7 @@ export default function ContactDailyReport({ data, error, user, onSaved }: {
       {days.map(row => {
         const total = reportedTotal(row), recorded = row.recorded_calls + row.recorded_whatsapp;
         const gap = total === null ? null : total - recorded;
-        return <tr key={row.day}><th>{dayLabel(row.day)}<small>{row.report_origin === "user_report" ? "إفادة إسلام" : row.report_origin === "reception" ? "موثّق من الاستقبال" : "الإجمالي لم يُوثّق"}</small></th><td>{row.reported_calls ?? "—"}</td><td>{row.reported_whatsapp ?? "—"}</td><td><strong>{total ?? "—"}</strong></td><td>{recorded}<small>{row.recorded_calls} اتصال · {row.recorded_whatsapp} واتساب</small></td><td>{gap === null ? "—" : gap === 0 ? <span className="contact-reconciled">متطابق</span> : <span className="contact-unreconciled">{Math.abs(gap)}<small>{gap > 0 ? "تواصلات تحتاج مراجعة التسجيل" : "راجع الإجمالي والسجلات"}</small></span>}</td>{canRecord && <td><button className="contact-link-button" onClick={() => setEditor(row)}>{total === null ? "وثّق الإجمالي" : "راجع / حدّث"}</button></td>}</tr>;
+        return <tr key={row.day}><th>{dayLabel(row.day)}<small>{row.report_origin === "user_report" ? "إفادة إسلام" : row.report_origin === "reception" ? "موثّق من الاستقبال" : "الإجمالي لم يُوثّق"}</small></th><td>{row.reported_calls ?? "—"}</td><td>{row.reported_whatsapp ?? "—"}</td><td><strong>{total ?? "—"}</strong></td><td>{recorded}<small>{row.recorded_calls} اتصال · {row.recorded_whatsapp} واتساب</small>{Boolean(row.undated_received) && <small>{row.undated_received} بتاريخ الإدخال</small>}</td><td>{gap === null ? "—" : gap === 0 ? <span className="contact-reconciled">متطابق</span> : <span className="contact-unreconciled">{Math.abs(gap)}<small>{gap > 0 ? "تواصلات تحتاج مراجعة التسجيل" : "راجع الإجمالي والسجلات"}</small></span>}</td>{canRecord && <td><button className="contact-link-button" onClick={() => setEditor(row)}>{total === null ? "وثّق الإجمالي" : "راجع / حدّث"}</button></td>}</tr>;
       })}
     </tbody></table></div> : !error && <p className="crm-muted" role="status">جارٍ تحميل المقارنة اليومية…</p>}
     <p className="contact-daily-note">«—» تعني أن الإجمالي لم يُوثّق، والصفر يعني أن العدد روجع ولم يصل تواصل. الوارد والسجلات الفردية يُعرضان للمطابقة ولا يُجمعان معًا. العدد غير المربوط بطلب يبقى بلا مصدر إعلاني مؤكد.</p>

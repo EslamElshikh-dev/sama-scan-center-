@@ -7,7 +7,7 @@ import { crmRequest } from "@/lib/crm/client";
 import { followupOutcomes } from "@/lib/crm/followup";
 import { PhysicianPicker } from "@/components/referrals/physician-picker";
 import { BookingDetails } from "./booking-details";
-import { appointmentStatuses, exams, localInput, resources, roles, sources, stages, type CRMRecord, type Entity, type TeamMember } from "@/lib/crm/types";
+import { appointmentStatuses, exams, localInput, resources, riyadhDay, roles, sources, stages, type CRMRecord, type Entity, type TeamMember } from "@/lib/crm/types";
 
 const examResource=(exam?:string)=>exam?.includes("رنين")?"MRI":exam?.includes("سونار")||exam?.includes("دوبلر")?"US":"OTHER";
 const labels:Record<Entity,string>={contacts:"جهة اتصال",inquiries:"طلب حجز",appointments:"موعد",tasks:"مهمة متابعة"};
@@ -30,6 +30,8 @@ function InquiryPicker({contactId,value,onChange}:{contactId?:string;value?:stri
 }
 export function RecordEditor({entity,record,staff,onClose,onSaved}:{entity:Entity;record:CRMRecord;staff:TeamMember[];onClose:()=>void;onSaved:()=>void}) {
  const [form,setForm]=useState<CRMRecord>(()=>({source:"phone",contact_method:"unknown",manual_channel:record.attribution?.channel || "unknown",stage:"new",status:entity==="tasks"?"open":"scheduled",priority:"normal",resource:examResource(record.exam),exam:"",active:true,note:"",...record}));
+ const [receivedOn,setReceivedOn]=useState(()=>record.received_on ?? (record.version ? "" : riyadhDay()));
+ const isReceivedContact=entity==="inquiries"&&!record.booking_reference&&["phone","whatsapp"].includes(form.contact_method ?? "");
  const [starts,setStarts]=useState(()=>localInput(record.starts_at)); const [due,setDue]=useState(()=>localInput(record.due_at));
  const [duration,setDuration]=useState(()=>record.starts_at&&record.ends_at?String(Math.round((Date.parse(record.ends_at)-Date.parse(record.starts_at))/60000)):"30");
  const [busy,setBusy]=useState(false); const [error,setError]=useState("");
@@ -40,6 +42,7 @@ export function RecordEditor({entity,record,staff,onClose,onSaved}:{entity:Entit
   setBusy(true);
   try {
    const payload:Record<string,unknown>={...form,entity};
+   if (isReceivedContact) payload.received_on=receivedOn || null;
    if(entity==="appointments") { const start=new Date(`${starts}:00+03:00`);payload.starts_at=start.toISOString();payload.ends_at=new Date(start.getTime()+Number(duration)*60000).toISOString(); }
    if(entity==="tasks")payload.due_at=new Date(`${due}:00+03:00`).toISOString();
    await crmRequest("save",payload);onSaved();
@@ -51,6 +54,7 @@ export function RecordEditor({entity,record,staff,onClose,onSaved}:{entity:Entit
  {entity==="contacts"?<><label className="crm-field"><span>الاسم *</span><input required minLength={2} maxLength={100} value={form.name||""} onChange={e=>field("name",e.target.value)} autoComplete="off"/></label><label className="crm-field"><span>رقم الهاتف *</span><input required type="tel" dir="ltr" inputMode="tel" maxLength={20} placeholder="05xxxxxxxx" value={form.phone||""} onChange={e=>field("phone",e.target.value)} autoComplete="off"/></label></>:<ContactPicker value={form.contact_id} label={form.contact_name} disabled={entity==="appointments"&&record.version>0||Boolean(record.inquiry_id)} optional={entity==="tasks"} onChange={r=>setForm(f=>({...f,contact_id:r?.id,contact_name:r?.name,...(entity==="tasks"?{inquiry_id:undefined,inquiry_exam:undefined}:{})}))}/>}
  {(entity==="contacts"||entity==="inquiries")&&<Select label="مصدر التواصل" value={form.source} options={sources} onChange={v=>setForm(f=>({...f,source:v,...(entity==="inquiries"&&v!=="referral"?{referring_physician_id:undefined,physician_name:undefined}:{})}))}/>}
  {entity==="inquiries"&&!record.booking_reference&&<><Select label="وسيلة التواصل الفعلية" value={form.contact_method} options={Object.fromEntries(Object.entries(contactMethods).filter(([key])=>key!=="website_form"))} onChange={v=>field("contact_method",v)}/><Select label="مصدر الوصول · حسب إفادة العميل" value={form.manual_channel} options={acquisitionChannels} onChange={v=>field("manual_channel",v)}/><p className="crm-muted crm-full">اسأل: كيف عرفت المركز؟ الاتصال وسيلة تواصل؛ قد يكون مصدره خرائط Google. اختر غير معروف إذا لم يؤكد العميل المصدر.</p></>}
+ {isReceivedContact&&<label className="crm-field"><span>يوم أول تواصل · الرياض</span><input type="date" max={riyadhDay()} value={receivedOn} onChange={e=>setReceivedOn(e.target.value)}/><small>استخدم يوم وصول المكالمة أو الرسالة. اتركه فارغًا إذا كان غير معلوم.</small></label>}
  {entity==="inquiries"&&form.source==="referral"&&<PhysicianPicker value={form.referring_physician_id} label={form.physician_name} optional onChange={d=>setForm(f=>({...f,referring_physician_id:d?.id,physician_name:d?.name}))}/>}
  {(entity==="inquiries"||entity==="appointments")&&<label className="crm-field"><span>الفحص المطلوب *</span><input list="crm-exams" value={form.exam||""} onChange={e=>setForm(f=>({...f,exam:e.target.value,...(entity==="appointments"?{resource:examResource(e.target.value)}:{})}))} required minLength={2} maxLength={100}/><datalist id="crm-exams">{exams.map(x=><option key={x} value={x}/>)}</datalist></label>}
  {entity==="inquiries"&&<Select label="مرحلة الطلب" value={form.stage} options={Object.fromEntries(Object.entries(stages).filter(([k])=>["new","contacting","waiting","cancelled",record.stage].includes(k)))} onChange={v=>field("stage",v)}/>}
