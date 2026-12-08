@@ -12,5 +12,5 @@
   "20261207023114_earliest_booking_preference.sql": ["tests/earliest-booking.integration.sql"],
   "20261207211157_profile_monthly_measurement.sql": ["tests/profile-monthly.integration.sql"],
   "20261208000120_gbp_daily_measurement.sql": ["tests/profile-daily.integration.sql"],
-  "20261208044022_reception_contact_date.sql": ["tests/reception-contact-date.integration.sql"]
+  "20261208052045_reception_contact_date.sql": ["tests/reception-contact-date.integration.sql"]
 }
