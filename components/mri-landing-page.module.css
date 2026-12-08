@@ -21,6 +21,11 @@
 .callButton { color: #fff; background: #125b78; }
 .whatsappButton { color: #fff; background: #137840; }
 .formLink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; color: var(--mri-blue); font-size: .79rem; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.examLinks { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 6px 0 10px; list-style: none; }
+.examLinks a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; border: 1px solid #cce4d8; border-radius: 10px; padding: 7px 11px; color: #195c38; background: #f2f9f5; font-size: .77rem; font-weight: 700; }
+.examLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.examLinks a:focus-visible { outline: 3px solid #1284b3; outline-offset: 3px; }
+.examLinks svg { flex: none; }
 .heroHours { display: flex; align-items: center; gap: 7px; margin-top: 7px; color: #516e7d; font-size: .74rem; }
 .heroVisual { position: relative; margin: 0; padding: 9px; background: #fff; border: 1px solid #d8e6ec; border-radius: 28px; box-shadow: 0 18px 48px #16465f12; }
 .photoFrame { position: relative; height: clamp(330px, 34vw, 445px); overflow: hidden; border-radius: 21px; background: #d9e8ef; }

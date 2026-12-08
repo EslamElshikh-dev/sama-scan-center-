@@ -20,6 +20,11 @@ const sections = [
   { href: "#ultrasound-location", label: "الموقع والأوقات" },
 ] as const;
 
+const ultrasoundEnquiries = [
+  { cta: "ultrasound_option_one_whatsapp", title: "سونار البطن أو الحوض" },
+  { cta: "ultrasound_option_two_whatsapp", title: "سونار متابعة الحمل" },
+] as const;
+
 export function UltrasoundLandingPage({ content }: { content: ServicePageContent }) {
   const { service } = content;
   const url = `${site.siteUrl}/services/${service.slug}`;
@@ -88,7 +93,7 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
               <p className={styles.eyebrow}><span lang="en" dir="ltr">Ultrasound</span> · الموجات فوق الصوتية</p>
               <h1 id="ultrasound-title">سونار وأشعة تلفزيونية <span>بالرياض</span></h1>
               <p className={styles.lead}>{content.intro}</p>
-              <ServicePrice slug={service.slug} />
+              <ServicePrice slug={service.slug} label="السعر المعلن للسونار العام" />
               <div className={styles.heroActions}>
                 <a className={`${styles.button} ${styles.callButton}`} href={site.phoneDial} data-cta="hero_ultrasound-riyadh_call">
                   <Icon name="call" width="22" height="22" /><span>اتصل لتأكيد الموعد <b dir="ltr">0559617558</b></span>
@@ -98,6 +103,16 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
                 </a>
               </div>
               <Link className={styles.formLink} href={booking} data-cta="hero_ultrasound-riyadh_booking">اطلب أقرب موعد للسونار <Icon name="arrow" width="17" height="17" /></Link>
+              <ul className={styles.examLinks} aria-label="تأكيد السعر والموعد حسب نوع السونار عبر واتساب">
+                {ultrasoundEnquiries.map(({ cta, title }) => (
+                  <li key={cta}>
+                    <a href={`https://wa.me/${site.phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(`مرحبًا سما سكان، أريد طلب موعد لـ${title}. أرجو تأكيد نوع الفحص وسعره وأقرب موعد متاح.`)}`}
+                      target="_blank" rel="noopener noreferrer" data-cta={cta}>
+                      <Icon name="whatsapp" width="16" height="16" /><span>{title}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
               <div className={styles.heroHours}><Icon name="clock" width="17" height="17" /><span>{openingHours.weekdaysLabel} · ٩ صباحًا – ٩ مساءً. طلبات الحجز عبر الموقع متاحة خارج الدوام.</span></div>
             </div>
             <figure className={styles.heroVisual}>
@@ -131,8 +146,8 @@ export function UltrasoundLandingPage({ content }: { content: ServicePageContent
             <article className={styles.priceCard}>
               <span className={styles.cardIcon}><Icon name="scan" width="25" height="25" /></span>
               <h3>كم سعر السونار؟</h3>
-              <ServicePrice slug={service.slug} />
-              <p>اذكر اسم السونار والمنطقة المطلوبة كما وردا في طلب الطبيب لتأكيد تفاصيل الفحص وما يشمله السعر قبل الموعد.</p>
+              <ServicePrice slug={service.slug} label="السعر المعلن للسونار العام" />
+              <p>للبطن أو الحوض أو متابعة الحمل، اذكر نوع السونار المكتوب في طلب الطبيب. يؤكد الاستقبال التوفر والسعر الخاص بطلبك قبل تثبيت الموعد.</p>
               <a className={styles.textLink} href={priceWhatsapp} target="_blank" rel="noopener noreferrer" data-cta="service_ultrasound-riyadh_price_whatsapp">استفسر عن سعر فحصك <Icon name="arrow" width="17" height="17" /></a>
             </article>
             <article className={styles.bookingCard}>
