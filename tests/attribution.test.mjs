@@ -78,3 +78,42 @@ test('contact events use an acknowledged keepalive request regardless of beacon 
     }
   }
 });
+
+test('paid Maps destinations keep separate attribution after URL cleanup and navigation', t => {
+  const stored = new Map();
+  globalThis.document = { referrer: '' };
+  globalThis.window = {
+    location: new URL('https://samascan.vercel.app/'),
+    sessionStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
+    history: { state: {}, replaceState: (_state, _title, address) => { window.location = new URL(address, window.location); } },
+  };
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  const paidMaps = [
+    "https://samascan.vercel.app/location?utm_source=google&utm_medium=cpc&utm_campaign=sama_maps_riyadh_202612&utm_content=mri_anke",
+    "https://samascan.vercel.app/location?utm_source=google&utm_medium=cpc&utm_campaign=sama_maps_riyadh_202612&utm_content=ultrasound_doppler"
+  ];
+  for (const url of paidMaps) {
+    for (const clickId of ['', 'gclid', 'gbraid', 'wbraid']) {
+      stored.clear();
+      window.location = new URL(url);
+      if (clickId) window.location.searchParams.set(clickId, 'synthetic-click');
+      const landing = getSessionAttribution();
+      assert.equal(landing.channel, 'google_ads', window.location.href);
+      assert.equal(landing.campaign, 'sama_maps_riyadh_202612');
+      assert.equal(landing.content, new URL(url).searchParams.get('utm_content'));
+      assert.equal(landing.landingPage, '/location');
+      clearAttributionParametersFromAddressBar();
+      assert.equal(window.location.search, clickId ? '?' + clickId + '=synthetic-click' : '');
+      assert.deepEqual(getSessionAttribution(), landing);
+      window.location = new URL('https://samascan.vercel.app/contact');
+      assert.deepEqual(getSessionAttribution(), landing);
+    }
+  }
+  window.location = new URL('https://samascan.vercel.app/contact?utm_source=google&utm_medium=organic&utm_campaign=gbp');
+  assert.equal(getSessionAttribution().channel, 'google_business_profile');
+  window.location = new URL('https://samascan.vercel.app/contact?utm_source=google&utm_medium=cpc&utm_campaign=sama_search_riyadh_202610&utm_content=sl_booking_v2');
+  const search = getSessionAttribution();
+  assert.equal(search.channel, 'google_ads');
+  assert.equal(search.campaign, 'sama_search_riyadh_202610');
+  assert.notEqual(search.campaign, 'sama_maps_riyadh_202612');
+});
