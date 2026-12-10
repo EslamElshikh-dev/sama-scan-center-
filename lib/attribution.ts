@@ -86,8 +86,9 @@ function classifyTraffic({
     isGoogle &&
     (hasGoogleClickId || /cpc|ppc|paid|paidsearch/i.test(medium));
 
-  if (isBusinessProfile) return "google_business_profile";
+  // Explicit Google paid attribution wins over Maps/GBP words in a label.
   if (isPaidGoogle) return "google_ads";
+  if (isBusinessProfile) return "google_business_profile";
   if (isGoogle) return "google_organic";
   if (
     SOCIAL_SOURCE_PATTERN.test(source) ||
