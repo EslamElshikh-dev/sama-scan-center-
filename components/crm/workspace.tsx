@@ -32,24 +32,58 @@ export default function CRMWorkspace({view,user,onNavigate,initialFilter=""}:{vi
  const entity=entities[view];
  const requestKey=JSON.stringify([entity,view,page,query,filter,date,range,revision,teamTab]);
  const loading=loadedKey!==requestKey;
- useEffect(()=>{const tick=window.setInterval(()=>{setNow(Date.now());setRevision(v=>v+1);},60000);return()=>window.clearInterval(tick);},[]);
+ const refresh=useCallback(()=>{setNow(Date.now());setRevision(v=>v+1);},[]);
+ useEffect(()=>{
+  const canRefresh=()=>document.visibilityState==="visible"&&navigator.onLine;
+  let available=canRefresh();
+  let timer:number|undefined;
+  const stop=()=>{window.clearTimeout(timer);timer=undefined;};
+  const schedule=()=>{
+   stop();
+   if(!available)return;
+   timer=window.setTimeout(()=>{
+    timer=undefined;
+    available=canRefresh();
+    if(!available)return;
+    refresh();
+    schedule();
+   },60000);
+  };
+  const availabilityChanged=()=>{
+   const next=canRefresh();
+   if(next===available)return;
+   available=next;
+   // Catch up once when the workspace is visible and connected again.
+   if(available)refresh();
+   schedule();
+  };
+  schedule();
+  document.addEventListener("visibilitychange",availabilityChanged);
+  window.addEventListener("online",availabilityChanged);
+  window.addEventListener("offline",availabilityChanged);
+  return()=>{
+   stop();
+   document.removeEventListener("visibilitychange",availabilityChanged);
+   window.removeEventListener("online",availabilityChanged);
+   window.removeEventListener("offline",availabilityChanged);
+  };
+ },[refresh]);
  useEffect(()=>{const timer=setTimeout(()=>{setQuery(search);setPage(1);},300);return()=>clearTimeout(timer);},[search]);
  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(""),5000);return()=>clearTimeout(timer);},[notice]);
- useEffect(()=>{const controller=new AbortController();crmRequest<{data:Summary}>("summary",{},controller.signal).then(r=>{setSummary(r.data);setSummaryError("");}).catch(e=>{if(e.name!=="AbortError")setSummaryError(e.message);});return()=>controller.abort();},[revision]);
+ useEffect(()=>{const controller=new AbortController();crmRequest<{data:Summary}>("summary",{},controller.signal).then(r=>{if(controller.signal.aborted)return;setSummary(r.data);setSummaryError("");}).catch(e=>{if(!controller.signal.aborted&&e.name!=="AbortError")setSummaryError(e.message);});return()=>controller.abort();},[revision]);
  useEffect(()=>{
   if(!entity&&view!=="team")return;
   const controller=new AbortController();
   const to=new Date(`${date}T12:00:00+03:00`);if(range==="week")to.setUTCDate(to.getUTCDate()+6);
-  crmRequest<{rows:(CRMRecord|TeamMember|Audit)[];total:number}>("list",{entity:entity||teamTab,page,search:query,status:filter,from:date,to:riyadhDay(to)},controller.signal).then(r=>{if(view==="team"){if(teamTab==="team")setTeam(r.rows as TeamMember[]);else setAudit(r.rows as Audit[]);}else setRows(r.rows as CRMRecord[]);setTotal(r.total);setError("");}).catch(e=>{if(e.name!=="AbortError")setError(e.message);}).finally(()=>{if(!controller.signal.aborted)setLoadedKey(requestKey);});
+  crmRequest<{rows:(CRMRecord|TeamMember|Audit)[];total:number}>("list",{entity:entity||teamTab,page,search:query,status:filter,from:date,to:riyadhDay(to)},controller.signal).then(r=>{if(controller.signal.aborted)return;if(view==="team"){if(teamTab==="team")setTeam(r.rows as TeamMember[]);else setAudit(r.rows as Audit[]);}else setRows(r.rows as CRMRecord[]);setTotal(r.total);setError("");}).catch(e=>{if(!controller.signal.aborted&&e.name!=="AbortError")setError(e.message);}).finally(()=>{if(!controller.signal.aborted)setLoadedKey(requestKey);});
   return()=>controller.abort();
  },[entity,view,page,query,filter,date,range,revision,teamTab,requestKey]);
- const refresh=()=>setRevision(v=>v+1);
  const add=(kind:Entity,preset:Partial<CRMRecord>={})=>setEditor({entity:kind,record:{id:crypto.randomUUID(),version:0,...preset}});
  const edit=(kind:Entity,r:CRMRecord)=>setEditor({entity:kind,record:r});
  const navigate=(v:CRMView|"overview")=>{setPage(1);setSearch("");setQuery("");setFilter("");onNavigate(v);};
  const saved=()=>{setEditor(null);setTeamEditor(null);setDetailId(null);setNotice("تم حفظ البيانات بنجاح");refresh();};
  const openDetail=useCallback((id:string)=>{setDetailId(id);setDetail(null);setDetailError("");setDetailLoading(true);},[]);
- useEffect(()=>{if(!detailId)return;const controller=new AbortController();crmRequest<ContactDetail>("contact_detail",{id:detailId},controller.signal).then(r=>setDetail(r)).catch(e=>{if(e.name!=="AbortError")setDetailError(e.message);}).finally(()=>{if(!controller.signal.aborted)setDetailLoading(false);});return()=>controller.abort();},[detailId]);
+ useEffect(()=>{if(!detailId)return;const controller=new AbortController();crmRequest<ContactDetail>("contact_detail",{id:detailId},controller.signal).then(r=>{if(!controller.signal.aborted)setDetail(r);}).catch(e=>{if(!controller.signal.aborted&&e.name!=="AbortError")setDetailError(e.message);}).finally(()=>{if(!controller.signal.aborted)setDetailLoading(false);});return()=>controller.abort();},[detailId]);
  function bookInquiry(r:CRMRecord){add("appointments",{contact_id:r.contact_id,contact_name:r.contact_name,inquiry_id:r.id,exam:r.exam,booking_reference:r.booking_reference,requested_date:r.requested_date,requested_period:r.requested_period,attribution:r.attribution});}
  async function completeTask(r:CRMRecord){setSavingTask(r.id);try{if(r.inquiry_id){const result=await crmRequest<{data:FollowupContext}>("followup_context",{task_id:r.id});setFollowupContext(result.data);}else{await crmRequest("save",{...r,entity:"tasks",status:"done"});setNotice("تم إكمال المهمة");refresh();}}catch(e){setNotice(e instanceof Error?e.message:"تعذّر الحفظ");}finally{setSavingTask(null);}}
  function followInquiry(r:CRMRecord){add("tasks",{contact_id:r.contact_id,contact_name:r.contact_name,inquiry_id:r.id,inquiry_exam:r.exam,owner:r.owner,title:`متابعة طلب ${r.exam}`,due_at:nextReceptionFollowup(),priority:"high"});}
