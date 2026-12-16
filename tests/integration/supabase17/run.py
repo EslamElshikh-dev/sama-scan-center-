@@ -27,8 +27,8 @@ def main():
             replay(case)
     replay("tests/integration/supabase17/permissions.sql")
     guard_self_tests("samascan_crm.contacts")
-    check("22 private tables rebuilt with RLS and exact per-role grants", sql(
-        "select count(*)=22 and bool_and(rowsecurity) from pg_tables where schemaname like 'samascan_%';") == "t")
+    check("24 private tables rebuilt with RLS and exact per-role grants", sql(
+        "select count(*)=24 and bool_and(rowsecurity) from pg_tables where schemaname like 'samascan_%';") == "t")
     check("SQL fixtures leave no customers or contact clicks", sql(
         "select (select count(*) from samascan_crm.contacts)=0 and (select count(*) from samascan_crm.contact_events)=0;") == "t")
     start_rest("rpc/samascan_public_content", {})
@@ -39,7 +39,8 @@ def main():
                            ("samascan_profile_performance", {"session_token": "0" * 64, "action": "profile_performance"}),
                            ("samascan_profile_daily_performance", {"session_token": "0" * 64, "action": "profile_daily_performance"}),
                            ("samascan_profile_daily_import", {"ingest_token": "0" * 64, "days": []}),
-                           ("samascan_contact_event_intake", {"payload": {}})]:
+                           ("samascan_contact_event_intake", {"payload": {}}),
+                           ("samascan_live_comms_admin", {"p_action": "report", "p_session": "0" * 64, "p_payload": {}})]:
             denied = request("rpc/" + name, args, token, (401, 403))
             check(label + " denied private RPC " + name, denied.get("code") == "42501")
         data = request("rpc/samascan_public_content", {}, token)
@@ -56,6 +57,10 @@ def main():
     check("opaque session identity verified by database", identity.get("ok") is True and identity.get("role") == "admin")
     forged = request("rpc/samascan_crm_api", {"session_token": "0" * 64, "action": "summary"}, service)
     check("service transport cannot substitute for application login", forged.get("code") == "credentials")
+    live = request("rpc/samascan_live_comms_admin", {"p_session": session, "p_action": "report", "p_payload": {}}, service)
+    check("live communication report distinguishes unconnected channels from zero activity",
+          live.get("ok") is True and live["data"]["days"][0]["callsCoverage"] == "unobserved"
+          and live["data"]["days"][0]["whatsappObserved"] is False and live["data"]["connections"] == [])
     contact_id = str(uuid.uuid4())
     contact = request("rpc/samascan_crm_api", {"session_token": session, "action": "save", "payload": {
         "entity": "contacts", "id": contact_id, "version": 0, "name": "Isolated acceptance", "phone": "0500000888", "source": "phone"}}, service)
@@ -89,3 +94,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

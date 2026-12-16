@@ -72,7 +72,7 @@ function ReceivedContactForm({ reference, kind, onClose, onSaved }: {
   </Dialog>;
 }
 
-export default function ContactMonitor({ user, onNavigate }: { user: User; onNavigate: (view: "inquiries") => void }) {
+export default function ContactMonitor({ user, onNavigate }: { user: User; onNavigate: (view: "inquiries"|"livecomms") => void }) {
   const [from, setFrom] = useState(riyadhDay);
   const [to, setTo] = useState(riyadhDay);
   const [scope, setScope] = useState<MeasurementScope>("sama_campaign");
@@ -118,6 +118,7 @@ export default function ContactMonitor({ user, onNavigate }: { user: User; onNav
   const currentDaily = daily?.from === from && daily.to === to ? daily : null;
   const selectDay = (offset: number) => { const day = riyadhDay(new Date(Date.now() - offset * 86400000)); setFrom(day); setTo(day); };
   return <div className="contact-monitor">
+    <section className="panel contact-campaign"><div><h3>قياس التواصل الحقيقي من الجوال</h3><p>شاهد المكالمات الفعلية وأحداث واتساب منفصلة عن ضغطات الإعلان.</p></div><button className="button outline" type="button" onClick={()=>onNavigate("livecomms")}><Phone size={17}/> سجل التواصل الفعلي</button></section>
     <section className="panel contact-campaign">
       <div><span className="eyebrow">قياس سما سكان · بتوقيت الرياض</span><h2>التواصل من الموقع يومًا بيوم</h2><p>{scope === "sama_campaign" ? "حملة بحث سما سكان · 24332875672" : "كل مصادر الموقع"} · الاتصال والواتساب: <b dir="ltr">0559617558</b></p></div>
       <div className="contact-channel-status"><span>تسجيل آلي للضغطات وطلبات النموذج</span><span>المكالمات المباشرة من الإعلان تُقاس في Google Ads</span></div>
@@ -166,3 +167,4 @@ export default function ContactMonitor({ user, onNavigate }: { user: User; onNav
     {editor && <ReceivedContactForm key={`${editor.reference}:${editor.kind}`} {...editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setSaved(true); setRefresh(value => value + 1); }}/>} 
   </div>;
 }
+

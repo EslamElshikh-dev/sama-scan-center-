@@ -84,6 +84,29 @@ test('expired sessions fail closed; signing in again issues a fresh session and 
   assert.equal((await crm(second.cookie, 'summary')).status, 401);
 });
 
+test('live communication setup is admin-only through the real private Next and Edge routes', async () => {
+  const admin=(await login()).cookie, reception=(await login('release_reception')).cookie, marketing=(await login('release_marketing')).cookie;
+  const live=(cookie,action,payload={})=>post('/api/dashboard/live-comms',{action,payload},cookie);
+  assert.equal((await live(undefined,'report')).status,401);
+  assert.equal((await post('/api/dashboard/live-comms',{action:'report',payload:{}},admin,{headers:{Origin:'https://untrusted.invalid'}})).status,403);
+  const report=await live(admin,'report');
+  assert.equal(report.status,200);assert.match(report.headers.get('cache-control'),/no-store/);
+  const reportValue=await report.json();
+  assert.equal(reportValue.data.days[0].callsCoverage,'unobserved');assert.equal(reportValue.data.days[0].whatsappObserved,false);
+  for(const cookie of [reception,marketing]) {
+    assert.equal((await live(cookie,'report')).status,200);
+    assert.equal((await live(cookie,'pair_calls',{scope:'dedicated',confirmed:true})).status,403);
+  }
+  const pair=await live(admin,'pair_calls',{scope:'dedicated',confirmed:true});
+  assert.equal(pair.status,200);const value=await pair.json();assert.match(value.credentials.token,/^[a-f0-9]{64}$/);
+  const next=await (await live(admin,'report')).json();
+  assert.equal(next.data.connections[0].lastSyncAt,null);assert.ok(!JSON.stringify(next).includes(value.credentials.token));
+  assert.equal((await live(marketing,'revoke',{id:value.id})).status,403);
+  assert.equal((await live(admin,'revoke',{id:value.id})).status,200);
+  const stopped=await (await live(admin,'report')).json();
+  assert.ok(stopped.data.connections[0].disabledAt);
+});
+ 
 test('admin, reception and marketing permissions are enforced by the database through Next routes', async () => {
   const admin = (await login()).cookie;
   const reception = (await login('release_reception')).cookie;
@@ -197,3 +220,4 @@ test('all sitemap URLs render with canonical, structured data and live contact t
   const metadata = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
   assert.equal(metadata.width, 1200); assert.equal(metadata.height, 630);
 });
+
