@@ -169,6 +169,10 @@ export function createHandler(env,fetcher=fetch) {
         credentials={token};
       } else if(input.action==="pair_whatsapp"){
         requireOK(payload.confirmed===true&&["kapso","meta"].includes(payload.provider)&&typeof payload.phoneNumberId==="string"&&phoneIdPattern.test(payload.phoneNumberId));
+        // External providers may receive healthcare message bodies before we strip
+        // them. Kapso's current free terms default to model improvement, so it
+        // is disabled unless a separate provider/privacy review explicitly enables it.
+        if(payload.provider==="kapso"&&env.get("SAMASCAN_APPROVED_KAPSO")!=="true")return fail("forbidden");
         if(payload.provider==="meta") requireOK(typeof payload.appSecret==="string"&&/^[a-fA-F0-9]{32,128}$/.test(payload.appSecret));
         const signingSecret=payload.provider==="kapso"?random():payload.appSecret;
         const verifyToken=payload.provider==="meta"?random():null;

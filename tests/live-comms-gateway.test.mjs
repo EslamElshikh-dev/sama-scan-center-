@@ -9,9 +9,10 @@ const phoneId="123456789012345";
 const adminToken="a".repeat(64);
 const sha=text=>createHash("sha256").update(text).digest("hex");
 const hmac=(secret,raw)=>createHmac("sha256",secret).update(raw).digest("hex");
-function harness(){
+function harness(approvedKapso=true){
  const calls=[];let config=null;let pairResult={ok:true,id,createdAt:new Date().toISOString()};
  const env=new Map([["SUPABASE_URL","https://db.invalid"],["SUPABASE_PUBLISHABLE_KEYS",JSON.stringify({default:"public-key"})],["SUPABASE_SECRET_KEYS",JSON.stringify({default:"isolated-service-secret"})]]);
+ if(approvedKapso)env.set("SAMASCAN_APPROVED_KAPSO","true");
  const handler=createHandler(env,async(url,options)=>{
   assert.equal(options.headers.apikey,"isolated-service-secret");
   const name=url.split("/").pop(),args=JSON.parse(options.body);
@@ -88,6 +89,11 @@ test("pairing uses authenticated admin RPC, hashes bearer, and returns key only 
  h.setPairResult({ok:false,code:"conflict"});
  const duplicate=await h.admin("pair_calls",params);
  assert.equal(duplicate.status,409);assert.equal((await duplicate.json()).credentials,undefined);
+});
+test("external Kapso pairing is disabled by default pending explicit healthcare provider/privacy approval",async()=>{
+ const h=harness(false);
+ const response=await h.admin("pair_whatsapp",{provider:"kapso",phoneNumberId:phoneId,confirmed:true});
+ assert.equal(response.status,403);assert.equal(h.calls.length,0);
 });
 test("Kapso signed raw inbound and app echoes map to metadata only; no bodies or statuses enter CRM",async()=>{
  const h=harness(),p=await h.paired();

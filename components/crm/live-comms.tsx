@@ -52,39 +52,32 @@ function CallInstructions({paired,scope,sim}:{paired:Paired;scope:string;sim:str
     <p className="live-comms-note"><strong>التحقق:</strong> انتظر أول مزامنة ثم قارن السجل مع الجوال باستخدام مكالمات عادية حقيقية للمركز بعد وقت التفعيل. لا تُنشئ تحويلًا تجريبيًا في الإعلانات. لا تُدرج المكالمات السابقة لإنشاء الوصلة.</p>
   </div>;
 }
-function WhatsAppInstructions({paired,provider}:{paired:Paired;provider:string}){
+function WhatsAppInstructions({paired}:{paired:Paired}){
   return <div className="live-comms-instructions">
     <h3>أكمل ربط WhatsApp Business الرسمي</h3>
-    <p>لا تُلغِ تسجيل رقم المركز أو تحذف التطبيق. فعِّل Coexistence فقط إذا ظهر أنه مؤهل، وبعد اعتماد حماية البيانات لدى المركز.</p>
+    <p>لا تُلغِ تسجيل رقم المركز أو تحذف التطبيق. لا تفعّل الربط إلا مع Coexistence مؤهل ووصلة Meta معتمدة بالفعل.</p>
     <CopyValue label="Webhook URL" value={ENDPOINT+"/whatsapp/"+paired.id}/>
-    {provider==="kapso"?<>
-      <CopyValue label="Webhook signing secret" value={paired.credentials.signingSecret||""}/>
-      <p>في Kapso، اربط رقم WhatsApp Business الموجود باستخدام Coexistence. لا تستورد سجل الرسائل القديم. افتح الرقم المرتبط ثم Edit لإعداد Webhook destination من نوع Meta (الحمولة الخام، وليس تنسيق Kapso المُبسّط). استخدم العنوان والمفتاح أعلاه. الربط يستقبل messages وsmb_message_echoes ويستبعد باقي الأحداث. راجع <a href="https://docs.kapso.ai/docs/platform/webhooks/overview" target="_blank" rel="noreferrer">تعليمات المزود الرسمية</a>. </p>
-      <p>تحقق أولًا من أن Webhook الخام، ترويسة التوقيع وCoexistence متاحة في الخطة المجانية للرقم السعودي. لا تشترك في خطة مدفوعة تلقائيًا.</p>
-    </>:<>
-      <CopyValue label="Verify token" value={paired.credentials.verifyToken||""}/>
-      <p>لربط Meta المباشر بعد اعتماد Coexistence من مزودك، ضع Callback URL وVerify token في إعدادات Webhooks الرسمية واشترك في messages وsmb_message_echoes. تحقق من توقيع X-Hub-Signature-256. لا تنقل الرقم إلى وضع Cloud API فقط.</p>
-    </>}
-    <p className="live-comms-note">النظام لا يحفظ نص الرسالة أو الوسائط، ولا يرسل رسائل API مدفوعة، ولا يستورد التاريخ. قد يعالج مزود الربط حمولة الرسالة قبل وصولها؛ التفعيل مشروط بموافقات المركز ومراجعة الاستضافة ومعالجة البيانات.</p>
+    <CopyValue label="Verify token" value={paired.credentials.verifyToken||""}/>
+    <p>ضع Callback URL وVerify token في إعدادات Webhooks الرسمية واشترك في messages وsmb_message_echoes. يتم التحقق من توقيع X-Hub-Signature-256 باستخدام App Secret المدخل عند الربط. لا تنقل الرقم إلى وضع Cloud API فقط.</p>
+    <p className="live-comms-note">النظام لا يحفظ نص الرسالة أو الوسائط، ولا يرسل رسائل API مدفوعة، ولا يستورد التاريخ. تظل معالجة الحمولة لدى Meta والاستضافة خاضعة لاعتماد المركز لحماية البيانات.</p>
   </div>;
 }
 function Connections({report,onChange}:{report:Report;onChange:()=>void}){
   const [channel,setChannel]=useState<Channel|null>(null);
   const [scope,setScope]=useState("dedicated");
   const [sim,setSim]=useState("");
-  const [provider,setProvider]=useState<"kapso"|"meta">("kapso");
   const [phoneNumberId,setPhoneNumberId]=useState("");
   const [appSecret,setAppSecret]=useState("");
   const [confirmed,setConfirmed]=useState(false);
   const [paired,setPaired]=useState<Paired|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  function close(){setChannel(null);setPaired(null);setAppSecret("");setConfirmed(false);setError("");setSim("");setPhoneNumberId("");setScope("dedicated");setProvider("kapso");}
+  function close(){setChannel(null);setPaired(null);setAppSecret("");setConfirmed(false);setError("");setSim("");setPhoneNumberId("");setScope("dedicated");}
   async function pair(){
     if(!channel||busy||!confirmed)return;
     setBusy(true);setError("");
     try{
-      const data=await request<Paired>(channel==="calls"?"pair_calls":"pair_whatsapp",channel==="calls"?{scope,simAccountId:sim,confirmed}:{provider,phoneNumberId,appSecret:provider==="meta"?appSecret:undefined,confirmed});
+      const data=await request<Paired>(channel==="calls"?"pair_calls":"pair_whatsapp",channel==="calls"?{scope,simAccountId:sim,confirmed}:{provider:"meta",phoneNumberId,appSecret,confirmed});
       setPaired(data);setAppSecret("");onChange();
     }catch(error){setError(error instanceof Error?error.message:errors.unavailable);}
     finally{setBusy(false);}
@@ -111,15 +104,15 @@ function Connections({report,onChange}:{report:Report;onChange:()=>void}){
         {scope==="sim"&&<label>معرّف حساب شريحة المركز (subscription_id)<input value={sim} dir="ltr" autoComplete="off" maxLength={128} onChange={event=>{setSim(event.target.value);setConfirmed(false);}} placeholder="معرّف من سجل الهاتف"/><small>حدده محليًا من عمود subscription_id في سجل مكالمة معروفة على شريحة المركز. لا ترسل سجل الشريحة الشخصية.</small></label>}
         <label className="live-comms-check"><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>أؤكد أن الجوال مخصص للمركز، أو أن معرّف الشريحة المحدد صحيح وأن التصفية تتم على الجوال قبل الإرسال. لدي موافقة المركز.</label>
       </>:<>
-        <label>الطريقة الرسمية<select value={provider} onChange={e=>{setProvider(e.target.value as "kapso"|"meta");setConfirmed(false);setAppSecret("");}}><option value="kapso">Kapso — فقط إن كانت الخطة المجانية تدعم الربط</option><option value="meta">Meta — وصلة مباشرة متاحة بالفعل</option></select></label>
+        <p><strong>Meta — الربط الرسمي المباشر.</strong> يتطلب أن تكون لدى المركز وصلة Coexistence فعالة مع صلاحية إعداد Webhooks. لا نفعّل مزودًا خارجيًا مجانيًا قد يعالج رسائل المرضى قبل اعتماد خصوصيته.</p>
         <p>احصل على Phone number ID من لوحة المزود؛ هذا معرّف رقمي من Meta وليس رقم الجوال.</p>
         <label>Phone number ID<input autoComplete="off" dir="ltr" inputMode="numeric" value={phoneNumberId} onChange={e=>setPhoneNumberId(e.target.value)} maxLength={32}/></label>
-        {provider==="meta"&&<label>Meta App Secret<input type="password" dir="ltr" autoComplete="new-password" value={appSecret} onChange={e=>setAppSecret(e.target.value)} maxLength={128}/></label>}
-        <label className="live-comms-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>أؤكد أن الرقم يدعم Coexistence، وأن المركز اعتمد مزود الخدمة ومعالجة بيانات التواصل، وسأربط الرقم دون نقل سجل الرسائل أو الاشتراك المدفوع.</label>
+        <label>Meta App Secret<input type="password" dir="ltr" autoComplete="new-password" value={appSecret} onChange={e=>setAppSecret(e.target.value)} maxLength={128}/></label>
+        <label className="live-comms-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>أؤكد أن الرقم يدعم Coexistence، وأن المركز اعتمد معالجة بيانات التواصل والاستضافة، وسأربط الرقم دون نقل سجل الرسائل أو الاشتراك المدفوع.</label>
       </>}
-      <div className="live-comms-buttons"><button type="button" className="button primary" disabled={busy||!confirmed||(channel==="calls"&&scope==="sim"&&!sim.trim())||(channel==="whatsapp"&&(!/^\d{5,32}$/.test(phoneNumberId)||provider==="meta"&&!/^[a-fA-F0-9]{32,128}$/.test(appSecret)))} onClick={()=>void pair()}>{busy?"جارٍ إنشاء الوصلة…":"إنشاء بيانات الربط"}</button><button type="button" className="button outline" disabled={busy} onClick={close}>إلغاء</button></div>
+      <div className="live-comms-buttons"><button type="button" className="button primary" disabled={busy||!confirmed||(channel==="calls"&&scope==="sim"&&!sim.trim())||(channel==="whatsapp"&&(!/^\d{5,32}$/.test(phoneNumberId)||!/^[a-fA-F0-9]{32,128}$/.test(appSecret)))} onClick={()=>void pair()}>{busy?"جارٍ إنشاء الوصلة…":"إنشاء بيانات الربط"}</button><button type="button" className="button outline" disabled={busy} onClick={close}>إلغاء</button></div>
     </div>}
-    {paired&&<>{paired.channel==="calls"?<CallInstructions paired={paired} scope={scope} sim={sim}/>:<WhatsAppInstructions paired={paired} provider={provider}/>}<button type="button" className="button outline" onClick={close}>إخفاء بيانات الربط</button></>}
+    {paired&&<>{paired.channel==="calls"?<CallInstructions paired={paired} scope={scope} sim={sim}/>:<WhatsAppInstructions paired={paired}/>}<button type="button" className="button outline" onClick={close}>إخفاء بيانات الربط</button></>}
     {error&&<p className="crm-error" role="alert">{error}</p>}
   </section>;
 }
