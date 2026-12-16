@@ -118,7 +118,6 @@ export default function ContactMonitor({ user, onNavigate }: { user: User; onNav
   const currentDaily = daily?.from === from && daily.to === to ? daily : null;
   const selectDay = (offset: number) => { const day = riyadhDay(new Date(Date.now() - offset * 86400000)); setFrom(day); setTo(day); };
   return <div className="contact-monitor">
-    <section className="panel contact-campaign"><div><h3>قياس التواصل الحقيقي من الجوال</h3><p>شاهد المكالمات الفعلية وأحداث واتساب منفصلة عن ضغطات الإعلان.</p></div><button className="button outline" type="button" onClick={()=>onNavigate("livecomms")}><Phone size={17}/> سجل التواصل الفعلي</button></section>
     <section className="panel contact-campaign">
       <div><span className="eyebrow">قياس سما سكان · بتوقيت الرياض</span><h2>التواصل من الموقع يومًا بيوم</h2><p>{scope === "sama_campaign" ? "حملة بحث سما سكان · 24332875672" : "كل مصادر الموقع"} · الاتصال والواتساب: <b dir="ltr">0559617558</b></p></div>
       <div className="contact-channel-status"><span>تسجيل آلي للضغطات وطلبات النموذج</span><span>المكالمات المباشرة من الإعلان تُقاس في Google Ads</span></div>
@@ -132,6 +131,7 @@ export default function ContactMonitor({ user, onNavigate }: { user: User; onNav
       <button className="button outline" onClick={() => selectDay(2)}>أول أمس</button>
       <button className="button outline" onClick={() => { setFrom(riyadhDay(new Date(Date.now() - 3 * 86400000))); setTo(riyadhDay(new Date(Date.now() - 86400000))); }}>آخر ٣ أيام مكتملة</button>
       <button className="button outline" aria-label="تحديث القياس" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={16}/> تحديث</button>
+      <button className="button outline" type="button" onClick={()=>onNavigate("livecomms")}><Phone size={17}/> سجل التواصل الفعلي</button>
       {canRecord && <button className="button primary" onClick={() => { setSaved(false); setEditor({ reference: "", kind: "phone" }); }}><Plus size={17}/> سجّل تواصلًا واردًا</button>}
     </div>
     <p className="contact-monitor-status" role="status">{error ? `تعذّر التحديث: ${error}. الأرقام الظاهرة هي آخر بيانات محفوظة.` : current ? `آخر تحديث ${displayDate(current.updatedAt)} · تحديث تلقائي كل ١٥ ثانية أثناء فتح الصفحة` : "جارٍ تحميل القياس الفعلي…"}</p>
