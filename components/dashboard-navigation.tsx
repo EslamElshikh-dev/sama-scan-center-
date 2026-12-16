@@ -19,6 +19,7 @@ export const dashboardNavigation = [
   { id: "overview", title: "ملخص التسويق", short: "الأداء", description: "نظرة تجمع الأداء الرقمي وفرص النمو", icon: BarChart3, tone: "teal" },
   { id: "google", title: "الملف التجاري", short: "Google", description: "تفاعل Google والاتصالات والاتجاهات", icon: MapPin, tone: "green" },
   { id: "website", title: "أداء الموقع", short: "الموقع", description: "الظهور والنقرات في نتائج البحث", icon: Globe2, tone: "blue" },
+  { id: "livecomms", title: "التواصل الفعلي", short: "التواصل", description: "سجل المكالمات ورسائل واتساب المباشرة", icon: MessageCircle, tone: "teal" },
   { id: "ads", title: "قياس الإعلانات", short: "الإعلانات", description: "ضغطات التواصل والتواصل الفعلي والحجوزات", icon: Megaphone, tone: "gold" },
   { id: "competitors", title: "مشهد المنافسة", short: "المنافسون", description: "الخدمات وطريقة عرضها لدى جهات المقارنة", icon: UsersRound, tone: "violet" },
   { id: "growth", title: "اعتماد الموقع والخرائط", short: "الاعتماد", description: "الفحوص والفريق والمراجعة الطبية وقياسات الأحياء", icon: ShieldIcon, tone: "teal" },
@@ -29,11 +30,11 @@ export const dashboardNavigation = [
 export type DashboardView = typeof dashboardNavigation[number]["id"];
 export const crmViews: readonly string[] = ["today", "contacts", "inquiries", "appointments", "followups", "crmreports", "team"];
 export const referralViews: readonly string[] = ["physicians", "physicianvisits", "physicianreports"];
-export const canView = (role:Role,id:string) => dashboardNavigation.some(n=>n.id===id) && (id!=="growth" || role==="admin") && (role === "admin" || (role === "marketing" ? !crmViews.includes(id) : (crmViews.includes(id) && id !== "team" || id === "ads")));
+export const canView = (role:Role,id:string) => dashboardNavigation.some(n=>n.id===id) && (id!=="growth" || role==="admin") && (role === "admin" || (role === "marketing" ? !crmViews.includes(id) : (crmViews.includes(id) && id !== "team" || id === "ads" || id === "livecomms")));
 const groups = [
   { label: "إدارة المركز", caption: "WORKSPACE", ids: ["today", "contacts", "inquiries", "appointments", "followups", "crmreports"] },
   { label: "علاقات الأطباء", caption: "PHYSICIANS", ids: ["physicians", "physicianvisits", "physicianreports"] },
-  { label: "الأداء والنمو", caption: "GROWTH", ids: ["overview", "google", "website", "ads", "competitors"] },
+  { label: "الأداء والنمو", caption: "GROWTH", ids: ["overview", "google", "website", "livecomms", "ads", "competitors"] },
   { label: "المحتوى والتحسين", caption: "CONTENT", ids: ["growth", "improvements", "publisher", "channels"] },
   { label: "إدارة النظام", caption: "ADMIN", ids: ["team"] },
 ];
@@ -54,7 +55,7 @@ export function MobileDock({view,role,onSelect}:NavigationProps) {
   return <nav className="studio-mobile-dock" aria-label="التنقل السريع للجوال">{ids.map(id=>{const n=dashboardNavigation.find(n=>n.id===id)!;return <button type="button" key={id} aria-current={view===id?"page":undefined} className={view===id?"is-active":""} onClick={()=>onSelect(n.id)}><span><n.icon size={20}/></span><small>{n.short}</small></button>;})}<button type="button" onClick={()=>setOpenMobile(true)} aria-label="عرض كل الأقسام" aria-expanded={openMobile}><span><MoreHorizontal size={21}/></span><small>المزيد</small></button></nav>;
 }
 export function SectionRoutes({view,role,onSelect}:NavigationProps) {
-  const ids=referralViews.includes(view)?["physicians","physicianvisits","physicianreports"]:crmViews.includes(view)?["today","contacts","inquiries","appointments","followups","crmreports","team"]:["overview","google","website","ads","competitors","growth","improvements","publisher","channels"];
+  const ids=referralViews.includes(view)?["physicians","physicianvisits","physicianreports"]:crmViews.includes(view)?["today","contacts","inquiries","appointments","followups","crmreports","team"]:["overview","google","website","livecomms","ads","competitors","growth","improvements","publisher","channels"];
   return <nav className="studio-section-routes" aria-label="المسارات المرتبطة بالقسم"><span className="studio-route-label">مساراتك</span><div>{dashboardNavigation.filter(n=>ids.includes(n.id)&&canView(role,n.id)).map(n=><button key={n.id} type="button" aria-current={n.id===view?"page":undefined} onClick={()=>onSelect(n.id)} className={n.id===view?"is-active":""}><n.icon size={15}/><span>{n.short}</span></button>)}</div></nav>;
 }
 export function RoutePalette({role,onClose,onSelect}:{role:Role;onClose:()=>void;onSelect:(view:DashboardView)=>void}) {
@@ -63,3 +64,4 @@ export function RoutePalette({role,onClose,onSelect}:{role:Role;onClose:()=>void
   function select(id:DashboardView){onSelect(id);onClose();}
   return <Dialog open onOpenChange={open=>{if(!open)onClose();}}><DialogContent className="studio-palette" dir="rtl"><DialogHeader><DialogTitle>كل مساراتك، أقرب.</DialogTitle><DialogDescription>ابحث عن القسم الذي تحتاجه وانتقل إليه مباشرة.</DialogDescription></DialogHeader><div className="studio-palette-search"><Search size={21}/><input aria-label="البحث عن قسم" placeholder="المواعيد، العملاء، التقارير…" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&results[0]){e.preventDefault();select(results[0].id);}}}/>{search?<button aria-label="مسح البحث" type="button" onClick={()=>setSearch("")}><X size={17}/></button>:<kbd>↵</kbd>}</div><div className="studio-palette-results" aria-label="نتائج البحث">{results.map(n=><button type="button" key={n.id} onClick={()=>select(n.id)} className={`nav-tone-${n.tone}`}><span className="studio-result-icon"><n.icon size={21}/></span><span><strong>{n.title}</strong><small>{n.description}</small></span><ArrowUpLeft size={18}/></button>)}{results.length===0&&<p className="studio-palette-empty">لا يوجد قسم بهذا الاسم. جرّب كلمة أخرى.</p>}</div><div className="studio-palette-footer"><span>{results.length} مسار متاح</span><span><kbd>Esc</kbd> للإغلاق</span></div></DialogContent></Dialog>;
 }
+

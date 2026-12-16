@@ -11,6 +11,7 @@ import { createHandler as adminHandler } from '../../backend/samascan-admin/inde
 import { createHandler as crmHandler } from '../../backend/samascan-crm/index.mjs';
 import { createHandler as bookingHandler } from '../../backend/samascan-booking/index.mjs';
 import { createHandler as contactHandler } from '../../backend/samascan-contact-events/index.mjs';
+import { createHandler as liveHandler } from '../../backend/samascan-live-comms/index.mjs';
 
 export async function startIsolatedReleaseServer() {
   if (process.env.SAMA_RELEASE_TEST !== 'isolated') throw new Error('Explicit isolated-test guard required');
@@ -42,6 +43,15 @@ export async function startIsolatedReleaseServer() {
     } else if (['samascan_booking_intake', 'samascan_contact_event_intake'].includes(name)) {
       sql = `select public.${name}($1::jsonb) as result`;
       values = [JSON.stringify(args.payload)];
+    } else if (name === 'samascan_live_comms_admin') {
+      sql = 'select public.samascan_live_comms_admin($1,$2,$3::jsonb) as result';
+      values = [args.p_action, args.p_session, JSON.stringify(args.p_payload)];
+    } else if (name === 'samascan_live_comms_webhook_config') {
+      sql = 'select public.samascan_live_comms_webhook_config($1::uuid) as result';
+      values = [args.p_id];
+    } else if (name === 'samascan_live_comms_ingest') {
+      sql = 'select public.samascan_live_comms_ingest($1::uuid,$2,$3,$4::timestamptz,$5::timestamptz,$6::boolean,$7::jsonb) as result';
+      values = [args.p_id,args.p_hash,args.p_phone_number_id,args.p_from,args.p_to,args.p_complete,JSON.stringify(args.p_events)];
     } else if (crmRPCs.has(name)) {
       sql = `select public.${name}($1,$2,$3::jsonb) as result`;
       values = [args.session_token, args.action, JSON.stringify(args.payload)];
@@ -56,11 +66,12 @@ export async function startIsolatedReleaseServer() {
   const handlers = new Map([
     ['samascan-admin', adminHandler(env, rpc)], ['samascan-crm', crmHandler(env, rpc)],
     ['samascan-booking', bookingHandler(env, rpc)], ['samascan-contact-events', contactHandler(env, rpc)],
+    ['samascan-live-comms', liveHandler(env, rpc)],
   ]);
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, options) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-    const handler = handlers.get(url.pathname.split('/').pop());
+    const handler = handlers.get(url.pathname.split('/')[3]);
     if (url.origin === 'https://vddoeiggfcwllfxpirep.supabase.co' && url.pathname.startsWith('/functions/v1/') && handler) {
       return handler(new Request(input, options));
     }
@@ -103,3 +114,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.send({ id: message.id, data: true });
   });
 }
+

@@ -72,7 +72,7 @@ function ReceivedContactForm({ reference, kind, onClose, onSaved }: {
   </Dialog>;
 }
 
-export default function ContactMonitor({ user, onNavigate }: { user: User; onNavigate: (view: "inquiries") => void }) {
+export default function ContactMonitor({ user, onNavigate }: { user: User; onNavigate: (view: "inquiries"|"livecomms") => void }) {
   const [from, setFrom] = useState(riyadhDay);
   const [to, setTo] = useState(riyadhDay);
   const [scope, setScope] = useState<MeasurementScope>("sama_campaign");
@@ -131,6 +131,7 @@ export default function ContactMonitor({ user, onNavigate }: { user: User; onNav
       <button className="button outline" onClick={() => selectDay(2)}>أول أمس</button>
       <button className="button outline" onClick={() => { setFrom(riyadhDay(new Date(Date.now() - 3 * 86400000))); setTo(riyadhDay(new Date(Date.now() - 86400000))); }}>آخر ٣ أيام مكتملة</button>
       <button className="button outline" aria-label="تحديث القياس" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={16}/> تحديث</button>
+      <button className="button outline" type="button" onClick={()=>onNavigate("livecomms")}><Phone size={17}/> سجل التواصل الفعلي</button>
       {canRecord && <button className="button primary" onClick={() => { setSaved(false); setEditor({ reference: "", kind: "phone" }); }}><Plus size={17}/> سجّل تواصلًا واردًا</button>}
     </div>
     <p className="contact-monitor-status" role="status">{error ? `تعذّر التحديث: ${error}. الأرقام الظاهرة هي آخر بيانات محفوظة.` : current ? `آخر تحديث ${displayDate(current.updatedAt)} · تحديث تلقائي كل ١٥ ثانية أثناء فتح الصفحة` : "جارٍ تحميل القياس الفعلي…"}</p>
@@ -166,3 +167,4 @@ export default function ContactMonitor({ user, onNavigate }: { user: User; onNav
     {editor && <ReceivedContactForm key={`${editor.reference}:${editor.kind}`} {...editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setSaved(true); setRefresh(value => value + 1); }}/>} 
   </div>;
 }
+

@@ -17,6 +17,8 @@ begin
       ('samascan_crm.contact_receipts', true),
       ('samascan_crm.contacts', true),
       ('samascan_crm.inquiries', true),
+      ('samascan_crm.live_comm_connections', false),
+      ('samascan_crm.live_comm_events', false),
       ('samascan_crm.tasks', true),
       ('samascan_growth.content', false),
       ('samascan_growth.gbp_daily_ingest', false),
@@ -46,6 +48,8 @@ begin
       ('samascan_crm.contact_receipts', true),
       ('samascan_crm.contacts', true),
       ('samascan_crm.inquiries', true),
+      ('samascan_crm.live_comm_connections', false),
+      ('samascan_crm.live_comm_events', false),
       ('samascan_crm.tasks', true),
       ('samascan_growth.content', false),
       ('samascan_growth.gbp_daily_ingest', false),
@@ -90,3 +94,4 @@ begin
     end loop;
   end loop;
 end $contract$;
+
