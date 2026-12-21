@@ -1,5 +1,6 @@
 "use client";
 
+import CallInsights, { type CallInsightsData } from "./call-insights";
 import { useEffect, useState } from "react";
 import { Phone, MessageCircle, RefreshCw, ShieldCheck, Link2, Copy, Clock3, Unplug, AlertCircle } from "lucide-react";
 import { displayDate, riyadhDay, type User } from "@/lib/crm/types";
@@ -8,7 +9,7 @@ type Channel="calls"|"whatsapp";
 type Daily={day:string;callsCoverage:"complete"|"partial"|"unobserved";whatsappObserved:boolean;incoming:number;answered:number;missed:number;rejected:number;blocked:number;outgoing:number;durationSeconds:number;whatsappInbound:number;whatsappPeople:number;whatsappUnknown:number;whatsappOutbound:number};
 type Connection={id:string;channel:Channel;provider:"android"|"kapso"|"meta";label:string;createdAt:string;disabledAt:string|null;lastSyncAt:string|null;lastEventAt:string|null;coveredFrom:string|null;coveredThrough:string|null;lastComplete:boolean|null;phoneNumberId:string|null;scope:string|null};
 type Event={event_key:string;channel:Channel;status:string;occurred_at:string;phone:string|null;duration_seconds:number|null;contact_id:string|null;contact_name:string|null;needs_followup:boolean};
-type Report={from:string;to:string;days:Daily[];connections:Connection[];recent:Event[];updatedAt:string};
+type Report={callInsights?:CallInsightsData;from:string;to:string;days:Daily[];connections:Connection[];recent:Event[];updatedAt:string};
 type Paired={id:string;channel:Channel;createdAt:string;credentials:{token?:string;signingSecret?:string;verifyToken?:string}};
 const ENDPOINT="https://vddoeiggfcwllfxpirep.supabase.co/functions/v1/samascan-live-comms";
 const errors:Record<string,string>={credentials:"انتهت جلسة الدخول. سجّل الدخول مجددًا.",forbidden:"لا توجد صلاحية لهذا الإجراء.",invalid:"راجع نطاق التاريخ أو بيانات إعداد الربط.",conflict:"توجد وصلة فعالة لهذه القناة بالفعل. حدّث حالتها أولًا.",not_found:"الوصلة غير موجودة أو متوقفة بالفعل.",unavailable:"تعذّر الوصول إلى خدمة القياس. البيانات غير مؤكدة الآن."};
@@ -181,12 +182,14 @@ export default function LiveComms({user}:{user:User}){
         <label>من<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)} required/></label>
         <label>إلى<input type="date" value={to} min={from} max={riyadhDay()} onChange={e=>setTo(e.target.value)} required/></label>
         <button type="button" className="button outline" onClick={()=>{setFrom(riyadhDay());setTo(riyadhDay());}}>اليوم</button>
+        <button type="button" className="button outline" onClick={()=>{const yesterday=previousDay(1);setFrom(yesterday);setTo(yesterday);}}>أمس</button>
         <button type="button" className="button outline" onClick={()=>{setFrom(previousDay(6));setTo(riyadhDay());}}>آخر 7 أيام</button>
       </div>
     </section>
     {!data&&loading&&<p role="status" className="crm-muted">جارٍ تحميل سجل التواصل…</p>}
     {data&&<>
-      <div className="live-comms-metrics">{metrics.map(m=><article className="metric" key={m.label}><div className="metric-top"><span>{m.label}</span><m.icon size={21}/></div><strong dir="ltr">{m.value}</strong><p>{m.note}</p></article>)}</div>
+      {data.callInsights && <CallInsights stats={data.callInsights} single={from===to}/>}
+      {data.callInsights?.current ? <div className="sama-call-wa"><MessageCircle size={20} aria-hidden="true"/><strong>{metrics[3].label} · {metrics[3].value}</strong><span>{metrics[3].note}</span></div> : <div className="live-comms-metrics">{metrics.map(m=><article className="metric" key={m.label}><div className="metric-top"><span>{m.label}</span><m.icon size={21}/></div><strong dir="ltr">{m.value}</strong><p>{m.note}</p></article>)}</div>}
       <section className="panel">
         <div className="panel-title"><div><h2>التقرير اليومي</h2><p>— تعني أن القياس غير متاح، وليس صفرًا. النافذة الجزئية قد لا تتضمن كل المكالمات.</p></div></div>
         <div className="contact-table-wrap"><table className="contact-results-table"><thead><tr><th>اليوم</th><th>تغطية الهاتف</th><th>واردة</th><th>مجابة</th><th>فائتة</th><th>مرفوضة</th><th>محظورة</th><th>صادرة</th><th>مدة الاتصال (د)</th><th>واتساب وارد</th><th>مرسلون مميزون / اليوم</th><th>ردود التطبيق</th></tr></thead>
