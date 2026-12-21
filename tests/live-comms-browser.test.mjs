@@ -18,7 +18,10 @@ test('phone integration setup keeps unconnected counts unknown, shows pairing in
     await page.locator('#admin-password').fill(fixture.password);
     await page.locator('.admin-login button').click();
     await page.locator('.admin-login').waitFor({state:'hidden'});
-    await page.getByRole('navigation',{name:'أقسام لوحة التحكم'}).getByRole('button',{name:'التواصل الفعلي',exact:true}).click();
+    const calls=page.getByRole('button',{name:'فتح تقرير المكالمات'});
+    await calls.click();
+    await page.waitForURL('**/dashboard?view=livecomms');
+    assert.equal(await calls.getAttribute('aria-current'),'page');
     await page.locator('.live-comms-channel').first().waitFor();
     assert.equal(await page.locator('.live-comms-pill').filter({hasText:'غير مربوط'}).count(),2);
     assert.deepEqual(await page.locator('.live-comms-metrics .metric strong').allTextContents(),['—','—','—','—']);
@@ -38,6 +41,17 @@ test('phone integration setup keeps unconnected counts unknown, shows pairing in
     await page.locator('.live-comms-pill').filter({hasText:'بانتظار أول مزامنة'}).waitFor();
     assert.equal(await page.locator('.live-comms-instructions').count(),0);
     await page.setViewportSize({width:390,height:844});
+    for(const width of [360,390,1440]){
+      await page.setViewportSize({width,height:844});
+      const phone=await calls.boundingBox();
+      const bell=await page.locator('.notification-trigger').boundingBox();
+      assert.ok(phone && bell && phone.x>=0 && phone.x+phone.width<=width && phone.x>=bell.x+bell.width-1);
+      assert.ok(Math.abs(phone.y-bell.y)<8);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole('button',{name:'أمس',exact:true}).click();
+    await page.locator('.sama-call-stat[data-measure="answerRate"]').waitFor();
+    assert.equal(await page.locator('.sama-call-stat').count(),5);
     await page.getByRole('button',{name:'آخر 7 أيام'}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.live-comms table tbody tr').length===7);
     assert.deepEqual(await page.locator('.live-comms-metrics .metric strong').allTextContents(),['—','—','—','—']);
