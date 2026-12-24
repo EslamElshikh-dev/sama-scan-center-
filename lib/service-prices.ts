@@ -1,7 +1,7 @@
-// Current advertised amounts confirmed by the business owner on 2026-11-30.
+// Advertised prices confirmed on 2026-11-30. The MRI price was updated on 2026-12-24.
 // No unconfirmed discount, tax treatment, inclusions or expiry is implied.
 const servicePrices: Record<string, number> = {
-  "mri-riyadh": 600,
+  "mri-riyadh": 599,
   "ultrasound-riyadh": 190,
   "3d-4d-ultrasound-riyadh": 250,
   "doppler-duplex-riyadh": 250,
