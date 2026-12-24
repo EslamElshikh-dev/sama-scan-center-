@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
+import { ServicePrice } from "@/components/service-price";
 import type { EnglishService } from "@/lib/english-services";
 import { services, site } from "@/lib/site";
 import styles from "@/app/(english)/en/english.module.css";
@@ -21,6 +22,7 @@ export function EnglishServicePage({ content }: { content: EnglishService }) {
     ]} />
     <section className={styles.hero}><div className={`container ${styles.heroGrid}`}><div>
       <div className={styles.eyebrow}>AL MURABBA · RIYADH</div><h1>{content.title}</h1><p className={styles.intro}>{content.intro}</p>
+      <ServicePrice slug={content.slug} english label={content.slug === "ultrasound-riyadh" ? "General ultrasound price" : "MRI price"} />
       <div className={styles.actions}><a className={styles.primary} href={site.phoneDial} data-cta={`english_${content.slug}_call`}>Call reception <span>{site.phoneDisplay}</span></a><a className={styles.secondary} href={whatsapp} target="_blank" rel="noopener noreferrer" data-cta={`english_${content.slug}_whatsapp`}>Ask on WhatsApp</a></div>
       <p className={styles.caption}>Saturday–Thursday, 9 am–9 pm. Confirm your appointment before travelling.</p>
       <Link className={styles.language} href={`/services/${content.slug}`} lang="ar-SA" dir="rtl">اقرأ معلومات الفحص بالعربية ←</Link>

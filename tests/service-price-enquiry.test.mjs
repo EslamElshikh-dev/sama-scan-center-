@@ -9,6 +9,19 @@ test('price questions use the announced amount before general preparation advice
   assert.equal(priceEnquiryAnswer('كم يستغرق الرنين؟'), undefined);
 });
 
+test('Tabby enquiries explain approval without quoting instalments or unrelated exam prices', () => {
+  for (const question of ['عندكم تابي؟', 'أقدر أدفع بتابي؟', 'Tabby?']) {
+    const answer = priceEnquiryAnswer(question, 'mri-riyadh');
+    assert.match(answer, /نقبل تابي/);
+    assert.match(answer, /الموافقة لشروط تابي/);
+    assert.doesNotMatch(answer, /ريال|[0-9٠-٩]/);
+  }
+  assert.match(priceEnquiryAnswer('سعر الرنين وهل تقبلون تابي؟'), /600 ريال.*لموافقة تابي/);
+  assert.match(priceEnquiryAnswer('ما الأسعار؟'), /190 ريال.*تابي/);
+  assert.doesNotMatch(priceEnquiryAnswer('سعر الأشعة المقطعية بتابي؟', 'mri-riyadh'), /ريال|نقبل تابي/);
+  assert.equal(priceEnquiryAnswer('هل التقرير كتابي؟'), undefined);
+});
+
 test('an explicit examination overrides the page context and special sonars stay distinct', () => {
   assert.equal(enquiryServiceSlug('سعر سونار 4d', 'ultrasound-riyadh'), '3d-4d-ultrasound-riyadh');
   assert.equal(enquiryServiceSlug('سعر سونار دوبلر', 'ultrasound-riyadh'), 'doppler-duplex-riyadh');
