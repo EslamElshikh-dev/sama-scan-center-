@@ -18,7 +18,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const publishedPrices = {
-      '/services/mri-riyadh': 600,
+      '/services/mri-riyadh': 599,
       '/services/ultrasound-riyadh': 190,
       '/services/3d-4d-ultrasound-riyadh': 250,
       '/services/doppler-duplex-riyadh': 250,
@@ -199,7 +199,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
 
     await t.test('directory prices and contact links preserve the selected examination', async () => {
       const choices = [
-        ['mri-riyadh', 'رنين مغناطيسي', '600'],
+        ['mri-riyadh', 'رنين مغناطيسي', '599'],
         ['ultrasound-riyadh', 'سونار', '190'],
         ['doppler-duplex-riyadh', 'دوبلر', '250'],
         ['3d-4d-ultrasound-riyadh', 'سونار 3D / 4D', '250'],
@@ -234,7 +234,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
 
     await t.test('the optional chat answers price intent and preserves its examination in WhatsApp', async () => {
       const enquiries = [
-        ['mri-riyadh', 'كم سعر الرنين؟', '600', 'الرنين المغناطيسي'],
+        ['mri-riyadh', 'كم سعر الرنين؟', '599', 'الرنين المغناطيسي'],
         ['ultrasound-riyadh', 'السعر؟', '190', 'السونار'],
         ['ultrasound-riyadh', 'بكم سونار ٤D؟', '250', 'سونار 3D و4D'],
       ];
