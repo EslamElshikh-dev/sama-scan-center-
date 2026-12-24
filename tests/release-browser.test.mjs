@@ -36,6 +36,8 @@ test('mobile/desktop services, contact actions, real browser login and booking s
             const heroPrice = page.locator('section').filter({ has: page.locator('h1') }).locator('[data-service-price]');
             assert.equal(await heroPrice.getAttribute('data-price-amount'), String(publishedPrices[path]), `${path}: correct confirmed price in first section`);
             assert.match(await heroPrice.innerText(), /ريال/);
+            assert.match(await heroPrice.innerText(), /نقبل تابي/);
+            assert.equal(await heroPrice.locator('img[src="/tabby-badge.svg"]').count(), 1);
             const schemas = (await page.locator('main script[type="application/ld+json"]').allTextContents()).flatMap(text => JSON.parse(text));
             const service = schemas.find(node => node['@type'] === 'Service');
             assert.equal(service.offers.price, publishedPrices[path], `${path}: structured and displayed prices agree`);
@@ -128,6 +130,31 @@ test('mobile/desktop services, contact actions, real browser login and booking s
       }
     });
 
+    await t.test('Tabby details work from the keyboard with no scripts or third-party requests', async () => {
+      const staticPage = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 740 } });
+      try {
+        await staticPage.route('**/*', isolateNetwork);
+        for (const path of ['/services/ultrasound-riyadh', '/en/services/ultrasound-riyadh', '/en/services/mri-riyadh']) {
+          await staticPage.goto(fixture.url + path);
+          const prices = staticPage.locator('[data-service-price]');
+          const english = path.startsWith('/en/');
+          assert.equal(await prices.first().getAttribute('data-price-amount'), String(publishedPrices[path.replace(/^\/en/, '')]));
+          if (!english) assert.equal(await staticPage.locator('[data-ultrasound-choices] [data-service-price]').count(), 3);
+          for (const card of await prices.all()) {
+            const summary = card.locator('summary');
+            assert.equal(await summary.locator('img').getAttribute('src'), '/tabby-badge.svg');
+            await summary.press('Enter');
+            assert.match(await card.innerText(), english ? /subject to Tabby/ : /شروط تابي/);
+            assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            await summary.press('Space');
+            assert.equal(await card.locator('details[open]').count(), 0);
+          }
+        }
+      } finally {
+        await staticPage.close();
+      }
+    });
+
     await t.test('selected service survives a landing page booking link', async () => {
       for (const [slug, value] of [['3d-4d-ultrasound-riyadh', 'سونار 3D / 4D'], ['doppler-duplex-riyadh', 'دوبلر']]) {
         await page.goto(`${fixture.url}/services/${slug}`);
@@ -181,6 +208,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
         await page.goto(fixture.url + '/services');
         const card = page.locator(`article[data-service-slug="${slug}"]`);
         assert.equal(await card.locator('[data-service-price]').getAttribute('data-price-amount'), price);
+        assert.match(await card.locator('[data-service-price]').innerText(), /نقبل تابي/);
         assert.equal(await card.locator(`[data-cta="directory_${slug}_call"]`).getAttribute('href'), 'tel:+966559617558');
         const message = new URL(await card.locator(`[data-cta="directory_${slug}_whatsapp"]`).getAttribute('href')).searchParams.get('text');
         assert.ok(message.includes(`${price} ريال`));
@@ -188,6 +216,7 @@ test('mobile/desktop services, contact actions, real browser login and booking s
         await page.waitForURL(`${fixture.url}/contact?service=${slug}#booking-form`);
         assert.equal(await page.locator('#booking-form [name="service"]').inputValue(), exam);
         assert.equal(await page.locator('#booking-selected-price [data-price-amount]').getAttribute('data-price-amount'), price);
+        assert.match(await page.locator('#booking-selected-price').innerText(), /نقبل تابي/);
         for (const selector of ['[data-cta="hero_center_whatsapp"]', '[data-cta="contact_whatsapp"]']) {
           const text = new URL(await page.locator(selector).getAttribute('href')).searchParams.get('text');
           assert.ok(text.includes(`${price} ريال`));

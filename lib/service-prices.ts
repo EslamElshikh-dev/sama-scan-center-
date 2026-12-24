@@ -7,14 +7,16 @@ const servicePrices: Record<string, number> = {
   "doppler-duplex-riyadh": 250,
 };
 
+export const tabbyDetails = "اسأل الاستقبال قبل الحجز عن توفّر تابي لفحصك، وراجع خيارات الدفع قبل التأكيد. تخضع الموافقة لشروط تابي.";
+
 export function getServicePrice(slug: string): number | undefined {
   return Object.hasOwn(servicePrices, slug) ? servicePrices[slug] : undefined;
 }
 
 export function servicePriceAnswer(slug: string, title: string): string {
   const amount = getServicePrice(slug);
-  const introduction = amount ? `السعر المعلن لفحص ${title} هو ${amount} ريال.` : "تواصل مع الاستقبال لمعرفة سعر الفحص.";
-  return `${introduction} أكد اسم الفحص والمنطقة المطلوبة كما وردا في طلب الطبيب، وما يشمله السعر، وأي تفاصيل خاصة بطلبك قبل تثبيت الموعد.`;
+  if (!amount) return "تواصل مع الاستقبال لمعرفة سعر الفحص.";
+  return `السعر المعلن لفحص ${title} هو ${amount} ريال. الدفع بتابي متاح في المركز ويخضع لموافقة تابي. أكّد مع الاستقبال اسم الفحص والمنطقة كما وردا في طلب الطبيب، وما يشمله السعر وخيارات الدفع قبل الحجز.`;
 }
 
 export function servicePriceMessage(slug: string, title: string): string {
@@ -58,10 +60,13 @@ export function enquiryServiceSlug(message: string, fallbackSlug?: string): stri
 
 export function priceEnquiryAnswer(message: string, fallbackSlug?: string): string | undefined {
   const normalized = normalizeEnquiry(message);
-  if (!/سعر|اسعار|تكلف|بكم|كام|\bprice\b|\bcost\b|how much/i.test(normalized)) return undefined;
+  const asksPrice = /سعر|اسعار|تكلف|بكم|كام|\bprice\b|\bcost\b|how much/i.test(normalized);
+  const asksTabby = /(?:^|[^\p{L}])(?:[وف]?ب?تاب[يى]|tabby)(?!\p{L})/iu.test(normalized);
+  if (!asksPrice && !asksTabby) return undefined;
   if (/مقطعي|سيني|اسنان|ماموجرام|كثاف|\bct\b|x[ -]?ray/i.test(normalized)) return "لا أملك سعرًا مؤكدًا لهذا الفحص. تواصل مع الاستقبال باسم الفحص المكتوب في طلب الطبيب لتأكيد توفره وسعره قبل الحجز.";
+  if (!asksPrice) return `نقبل تابي في سما سكان. ${tabbyDetails}`;
   const slug = enquiryServiceSlug(message, fallbackSlug);
   const service = enquiryServices.find(item => item.slug === slug);
   if (service) return servicePriceAnswer(service.slug, service.title);
-  return `الأسعار المعلنة في سما سكان: ${enquiryServices.map(item => `${item.title}: ${getServicePrice(item.slug)} ريال`).join("؛ ")}. أكد نوع الفحص والمنطقة وما يشمله السعر مع الاستقبال قبل الحجز.`;
+  return `الأسعار المعلنة في سما سكان: ${enquiryServices.map(item => `${item.title}: ${getServicePrice(item.slug)} ريال`).join("؛ ")}. الدفع بتابي متاح في المركز ويخضع لموافقة تابي. أكّد نوع الفحص والمنطقة وما يشمله السعر وخيارات الدفع مع الاستقبال قبل الحجز.`;
 }

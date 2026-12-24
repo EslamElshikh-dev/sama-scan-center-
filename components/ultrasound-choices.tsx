@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { getServicePrice } from "@/lib/service-prices";
+import { ServicePrice } from "@/components/service-price";
 import styles from "./ultrasound-choices.module.css";
 
 const choices = [
@@ -36,7 +36,7 @@ export function UltrasoundChoices({ currentSlug }: { currentSlug: string }) {
           </div>
           <p>{choice.description}</p>
           <div className={styles.bottom}>
-            <strong><bdi>{getServicePrice(choice.slug)}</bdi> <small>ريال</small></strong>
+            <ServicePrice slug={choice.slug} compact />
             <Link href={choice.slug === currentSlug ? `/contact?service=${choice.slug}#booking-form` : `/services/${choice.slug}`} data-cta={`service_choice_${choice.slug}`}>
               {choice.slug === currentSlug ? "طلب حجز الفحص" : "تفاصيل الفحص"} <Icon name="arrow" width="16" height="16" />
             </Link>

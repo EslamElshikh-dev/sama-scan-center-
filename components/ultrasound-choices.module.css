@@ -9,9 +9,7 @@
 .top h3 { margin: 0; color: #153b50; font-size: .96rem; line-height: 1.8; }
 .badge { display: inline-block; padding: 3px 8px; color: #27566b; background: #e6f2f7; border-radius: 8px; font-size: .67rem; }
 .cards article > p { margin-block: 12px 16px; color: #466171; font-size: .8rem; line-height: 1.95; }
-.bottom { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: auto; }
-.bottom strong { white-space: nowrap; color: #125b78; font-size: 1.55rem; }
-.bottom small { font-size: .78rem; }
+.bottom { display: grid; gap: 5px; margin-top: auto; }
 .bottom a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: #125b78; font-size: .78rem; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .bottom a:focus-visible { outline: 3px solid #1284b3; outline-offset: 4px; border-radius: 5px; }
 @media (max-width: 760px) {
