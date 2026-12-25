@@ -134,3 +134,29 @@ test('a rapid repeated click is one private event and one existing Ads conversio
   assert.equal(t.analytics.filter(([name]) => name === 'phone_click').length, 1);
   t.close();
 });
+
+test('location card separates calls and WhatsApp from directions without duplicate conversions', () => {
+  const t = tracker();
+  const markup = readFileSync(new URL('../app/(site)/location/page.tsx', import.meta.url), 'utf8');
+  for (const [cta, key, href] of [
+    ['location_phone', 'phoneDial', 'tel:+966555000000'],
+    ['location_whatsapp', 'whatsapp', 'https://wa.me/966555000000'],
+    ['location_arrival_directions', 'directions', 'https://www.google.com/maps/dir/'],
+  ]) {
+    const matches = markup.match(new RegExp('<a\\s[^>]*data-cta="' + cta + '"[^>]*>', 'g'));
+    assert.equal(matches?.length, 1, cta);
+    assert.ok(matches[0].includes('href={site.' + key + '}'), cta);
+    t.click(cta, href);
+    t.click(cta, href);
+  }
+  assert.deepEqual(t.recorded.map(({ kind, cta }) => [kind, cta]), [
+    ['phone', 'location_phone'], ['whatsapp', 'location_whatsapp'],
+  ]);
+  assert.deepEqual(t.conversions.map(([, params]) => params.send_to), [
+    'AW-18360481022/5YNFCKHlgJQdEP7p-rJE', 'AW-18360481022/LWtYCKTlgJQdEP7p-rJE',
+  ]);
+  assert.deepEqual(t.analytics.map(([name]) => name), [
+    'cta_click', 'phone_click', 'cta_click', 'whatsapp_click', 'cta_click',
+  ]);
+  t.close();
+});

@@ -1,3 +1,71 @@
+section.locationSection {
+  padding-block-start: clamp(20px, 3vw, 42px);
+}
+
+.locationSection .contactCard {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: 12px;
+  gap: 8px;
+  background: var(--brand-ice);
+}
+
+.contactCard a {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 9px 8px;
+  border-radius: 13px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.contactCard a svg {
+  color: inherit;
+}
+
+.contactCard .call {
+  color: white;
+  background: var(--navy-800);
+}
+
+.contactCard .call:hover {
+  background: var(--navy-950);
+}
+
+.call bdi {
+  display: block;
+  font: 600 0.87rem/1.45 Arial, sans-serif;
+  color: var(--sky-100);
+}
+
+.contactCard .whatsapp {
+  border: 1px solid #83bda5;
+  background: white;
+  color: #086342;
+}
+
+.contactCard .whatsapp:hover {
+  background: #effcf5;
+}
+
+.contactCard a:focus-visible {
+  outline: 3px solid var(--teal-700);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .contactCard {
+    order: -1;
+  }
+}
+
 .preview {
   margin-block: 36px;
 }
