@@ -23,16 +23,27 @@ export default function LocationPage() {
         breadcrumbs={[{ label: "الموقع والاتجاهات", href: "/location" }]}
       />
 
-      <section className="section location-page">
+      <section className={`section location-page ${styles.locationSection}`}>
         <div className="container">
           <div className="location-facts">
             <article>
               <Icon name="map" width="26" height="26" />
               <div><span>العنوان</span><b>{site.address}</b></div>
             </article>
-            <article>
-              <Icon name="call" width="26" height="26" />
-              <div><span>الاتصال وواتساب</span><a href={site.phoneDial} data-cta="location_phone" dir="ltr">{site.phoneDisplay}</a></div>
+            <article className={styles.contactCard} aria-label="الاتصال وواتساب">
+              <a className={styles.call} href={site.phoneDial} data-cta="location_phone">
+                <Icon name="call" width="21" height="21" />
+                <strong>اتصل بالاستقبال <bdi dir="ltr">{site.phoneDisplay}</bdi></strong>
+              </a>
+              <a
+                className={styles.whatsapp}
+                href={site.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cta="location_whatsapp"
+              >
+                <Icon name="whatsapp" width="21" height="21" /> استفسر عبر واتساب
+              </a>
             </article>
             <article>
               <Icon name="clock" width="26" height="26" />
