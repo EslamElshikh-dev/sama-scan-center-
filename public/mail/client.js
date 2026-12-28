@@ -86,6 +86,10 @@ async function api(action,props={}){
  }
  return data;
 }
+function addDeveloperCredit(container){
+ const template=$("developer-credit");
+ if(template)container.append(template.content.cloneNode(true));
+}
 function login(note=""){
  const change=user?.mustChange, title=change?"اختر كلمة مرور جديدة":"تسجيل الدخول";
  page(change?"change":"login",`<div class="splash">
@@ -100,7 +104,8 @@ function login(note=""){
  <button class="main wide" type="submit">${change?"حفظ ومتابعة":"دخول"} ${icon("sign",22)}</button>
  </form>
  ${change?'<button class="muted" data-c="logout">خروج</button>':'<button data-c="install" class="muted">'+icon("phone",22)+' إضافة إلى الشاشة الرئيسية</button>'}
- </div><div class="signature"><img src="/sama-scan-icon.png" alt=""> مركز سما سكان</div></div>`);
+ </div><div class="signature" id="credits"><span class="center-id"><img src="/sama-scan-icon.png" width="30" height="30" alt=""><span><span class="center-label">مركز</span> سما سكان</span></span></div></div>`);
+ addDeveloperCredit($("credits"));
  $("credentials").onsubmit=async event=>{
   event.preventDefault();const f=event.currentTarget,btn=f.querySelector('button[type=submit]');
   if(btn.disabled)return;
@@ -534,6 +539,7 @@ function account(){
  <button class="choice" data-c="shareInstall">${icon("share")} مشاركة رابط التثبيت</button>
  <button class="choice" data-c="install">${icon("phone")} إضافة إلى الشاشة الرئيسية</button>
  <button class="choice danger" data-c="logout">${icon("sign")}${demo?"إنهاء المعاينة":"تسجيل الخروج"}</button>`);
+ addDeveloperCredit(modal);
 }
 async function installApp(){
  if(install){const choice=install;install=null;modal.close();await choice.prompt();return}
