@@ -1,0 +1,74 @@
+/* A quiet, self-contained byline. No remote styles, fonts or images. */
+.mail-credit {
+  --ink:var(--dark,#103c4d);
+  --sub:var(--muted,#506d79);
+  --edge:var(--border,#d8e7eb);
+  --accent:var(--teal,#00757c);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:14px;
+  margin:12px auto 0;
+}
+.mail-credit::before,.mail-credit::after {
+  content:"";
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,var(--edge),transparent);
+}
+.mail-credit::after{transform:rotate(180deg)}
+.mail-credit a {
+  display:inline-flex;
+  align-items:center;
+  text-align:start;
+  gap:8px;
+  min-height:44px;
+  padding:3px 5px;
+  max-width:100%;
+  border-radius:10px;
+  font:400 12px/1.6 Sama,Tahoma,Arial,sans-serif;
+  color:var(--ink);
+  text-decoration:none;
+}
+.mail-credit img{flex:none;display:block}
+.mail-credit .credit-role{display:block;color:var(--sub);font-size:11.5px;line-height:1.4}
+.mail-credit strong{display:block;font-size:13px;line-height:1.65}
+.mail-credit svg{color:var(--accent);flex:none}
+.mail-credit a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.mail-credit a:is(:hover,:focus-visible) strong{color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  .mail-credit svg,.mail-credit strong{transition:transform .2s ease,color .2s ease}
+  .mail-credit a:is(:hover,:focus-visible) svg{transform:translate(-2px,-2px)}
+}
+.signature .mail-credit {
+  --ink:#f4fcff;
+  --sub:#b3d8df;
+  --accent:#8deada;
+  margin:0;
+  min-width:0;
+}
+.signature .mail-credit::before {
+  flex:none;
+  width:1px;
+  height:36px;
+  background:linear-gradient(transparent,#a3d5dc7a 30% 70%,transparent);
+}
+.signature .mail-credit::after{content:none}
+.signature .mail-credit a{padding-inline:0}
+.signature .mail-credit strong{color:inherit}
+.signature .mail-credit a:is(:hover,:focus-visible) strong{color:var(--accent)}
+dialog .mail-credit{border-top:1px solid var(--edge);padding-top:13px;margin-top:3px}
+footer .mail-credit{margin-top:10px}
+@media(max-width:380px){
+  .mail-credit{gap:9px}
+  .mail-credit a{gap:6px}
+  .mail-credit img{width:32px;height:32px}
+  .mail-credit strong{font-size:12.5px}
+  .mail-credit .credit-role{font-size:11px}
+}
+@media(max-width:339px){
+  .signature .mail-credit,.signature{gap:6px}
+}
+@media(max-width:310px){
+  .signature .mail-credit::before{content:none}
+}

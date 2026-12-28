@@ -1,7 +1,8 @@
 // A release-specific allowlist for UI assets. Never persist mail, HTML, API or attachment responses.
 const storeName="sama-mail-device-v2",marker="/mail/.notification-binding";
-const ui="sama-mail-ui-v3";
-const assets=new Set(["/mail/style.css?v=3","/mail/client.js?v=3","/mail/install.css?v=3",
+const ui="sama-mail-ui-v4";
+const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=4","/mail/install.css?v=3",
+ "/mail/credit.css?v=4","/mail/es-mark.webp",
  "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2",
  "/mail/icon-192.png","/mail/icon-96.png","/sama-scan-icon.png"]);
 self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
@@ -17,7 +18,7 @@ async function asset(request){
  const hit=await cache?.match(request).catch(()=>null);
  if(hit)return hit;
  const res=await fetch(request);
- if(cache&&res.ok&&!res.redirected&&/^(?:image\/png|font\/woff2|(?:text|application)\/(?:css|javascript))\b/i.test(res.headers.get("content-type")||"")){
+ if(cache&&res.ok&&!res.redirected&&/^(?:image\/(?:png|webp)|font\/woff2|(?:text|application)\/(?:css|javascript))\b/i.test(res.headers.get("content-type")||"")){
   await cache.put(request,res.clone()).catch(()=>{});
  }
  return res;

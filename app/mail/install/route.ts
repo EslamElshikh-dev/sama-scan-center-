@@ -1,8 +1,11 @@
+import { developerCredit } from "../credit";
+
 const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>تثبيت سما ميل | مركز سما سكان</title>
 <meta name="theme-color" content="#08394e">
+<meta name="author" content="المهندس إسلام الشيخ">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="سما ميل">
@@ -12,6 +15,7 @@ const html = `<!doctype html>
 <link rel="preload" href="/mail/SansArabic-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/mail/KufiArabic-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/mail/install.css?v=3">
+<link rel="stylesheet" href="/mail/credit.css?v=4">
 <script defer src="/mail/install.js?v=2"></script>
 </head><body>
 <main>
@@ -28,7 +32,7 @@ const html = `<!doctype html>
 <div id="note" role="status" hidden></div>
 <div class="switch" role="group" aria-label="نوع الجهاز"><button type="button" id="android" aria-pressed="true">أندرويد</button><button type="button" id="ios" aria-pressed="false">آيفون</button><button type="button" id="desktop" aria-pressed="false">كمبيوتر</button></div>
 <ol id="steps"><li>افتح الصفحة في متصفح جهازك.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li><li>افتح سما ميل وسجّل الدخول، ثم اضغط على الجرس لتفعيل التنبيهات.</li></ol>
-<footer>يظهر لك بريدك فقط عند تسجيل الدخول بحساب المركز.</footer>
+<footer>يظهر لك بريدك فقط عند تسجيل الدخول بحساب المركز.${developerCredit}</footer>
 </article>
 </main>
 <div id="flash" role="status" hidden></div>

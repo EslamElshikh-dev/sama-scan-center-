@@ -44,8 +44,11 @@ h2{font-size:20px}
 .main,.sec,.compose{border-radius:16px;font:700 16px/1.5 var(--ar);height:51px;background:linear-gradient(120deg,#00798b,#00888b);color:#fff;padding:0 20px;box-shadow:0 7px 18px -8px #00738477}
 .wide{width:100%}.main svg{transform:scaleX(-1)}
 .muted{font-size:15px;margin:14px auto 0;min-height:42px;color:var(--teal);font-weight:700}
-.signature{color:#deffff;display:flex;align-items:center;gap:10px;margin-top:27px;font-weight:700;font-size:15px}
-.signature img{width:32px;height:32px;background:#fff;border-radius:50%;padding:2px}
+.signature{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;max-width:100%;gap:14px;color:#deffff;margin-top:20px}
+.center-id{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.center-label{display:block;color:#b3d8df;font-size:11.5px;line-height:1.4;font-weight:400}
+.center-id img{background:white;border-radius:50%;padding:2px;flex:none}
+@media(max-width:380px){.signature{gap:9px}.center-id{font-size:13px;gap:6px}.center-label{font-size:11px}.center-id img{width:26px;height:26px}}
 .blank button,.flat{font-weight:bold;color:var(--teal);padding:6px}
 .line{padding:calc(13px + var(--top)) 14px 13px;flex:none;background:#e5f9f7;gap:6px;border-bottom:1px solid var(--border)}
 .line h2{flex:1;font-size:19px}
