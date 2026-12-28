@@ -126,12 +126,13 @@ let pendingNew=false,inboxCount=null,validation=0,receipt=0;
 const viewKey=()=>JSON.stringify([folder,query,filter]);
 const onInbox=()=>folder==="inbox"&&!query&&!filter;
 const digits=n=>Number(n).toLocaleString("ar-EG");
+function keepView(key,value){
+ views.delete(key);views.set(key,value);
+ if(views.size>9)views.delete(views.keys().next().value);
+}
 function rememberList(){
  if(!loadedAt||folder==="outbox"||!$("threads")||items.length>110)return;
- const key=viewKey();
- views.delete(key);
- views.set(key,{folder,items,before,scroll:$("threads").scrollTop,loadedAt,scope:user.scope});
- if(views.size>9)views.delete(views.keys().next().value);
+ keepView(viewKey(),{folder,items,before,scroll:$("threads").scrollTop,loadedAt,scope:user.scope});
 }
 function invalidate(box){
  for(const [key,saved] of views)if(saved.folder===box)views.delete(key);
@@ -142,7 +143,14 @@ function requestList(props){
  const key=JSON.stringify([user.scope,props]);
  const active=loading.get(key);
  if(active)return active.promise;
- const req={folder:props.folder,promise:api("list",props).finally(()=>{
+ const savedKey=viewKey(),scope=user.scope;
+ const req={folder:props.folder,promise:api("list",props).then(r=>{
+  // A slow first page may finish while a different folder is active.
+  if(!props.before&&scope===user?.scope&&loading.get(key)===req&&savedKey!==viewKey()&&!views.has(savedKey)){
+    keepView(savedKey,{folder:props.folder,items:r.items,before:r.before,unread:r.unread,scroll:0,loadedAt:Date.now(),scope});
+  }
+  return r;
+ }).finally(()=>{
   if(loading.get(key)===req)loading.delete(key);
  })};
  loading.set(key,req);return req.promise;
@@ -155,7 +163,12 @@ function switchView(box,search="",only="",force=false){
  const recent=saved?.scope===user.scope&&Date.now()-saved.loadedAt<180000?saved:null;
  items=recent?.items||[];before=recent?.before||null;loadedAt=recent?.loadedAt||0;
  home();
- if(recent){list();$("threads").scrollTop=force?0:recent.scroll}
+ if(recent){
+   list();$("threads").scrollTop=force?0:recent.scroll;
+   if(folder==="inbox"&&inboxCount===null&&recent.unread!=null){
+     inboxCount=recent.unread;updateCount();badge(inboxCount);
+   }
+ }
  if(force||!recent||Date.now()-loadedAt>20000||onInbox()&&pendingNew)refresh(false,!!recent&&!force);
 }
 function home(){
@@ -370,6 +383,7 @@ async function openRow(i){
    if(id!==lastRead||version!==ver)return;
    if(item.unread&&folder==="inbox"&&inboxCount>0){inboxCount--;badge(inboxCount)}
    for(const [key,saved] of views)if(saved.folder===folder)views.delete(key);
+   for(const [key,req] of loading)if(req.folder===folder)loading.delete(key);
    item.unread=m.unread;
    if(flagging.has(folder+":"+m.id))m.starred=item.starred;
    else item.starred=m.starred;

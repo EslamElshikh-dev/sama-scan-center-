@@ -98,7 +98,7 @@ body.locked>#guard{visibility:visible}
 .toparea{padding:calc(var(--top) + 10px) var(--gutter) 16px;border-radius:0 0 25px 25px}
 .apptitle{gap:5px;min-height:50px}
 .apptitle img{width:44px;flex:none;margin-inline-end:5px;filter:drop-shadow(0 4px 7px #01132126)}
-.brandtext{min-width:0;flex:1;font:700 20px/1.55 var(--k)}
+.brandtext{min-width:0;flex:1;white-space:nowrap;font:700 20px/1.55 var(--k)}
 .brandtext bdi{display:block;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 12.5px/1.45 var(--ar);color:#b4e9eb}
 .apptitle .simple,.reader>.line .simple,.me{min-width:40px;height:42px;color:#e5fcff}
 .me{width:39px;min-width:39px;height:39px;border-radius:50%;background:#e0fcf3;color:#075a67;border:1px solid #ffffff91;margin-inline-start:3px}
@@ -242,11 +242,11 @@ body:has(#arrival:not([hidden])) #toast{bottom:calc(150px + var(--bottom))}
  .toparea:has(.search:focus-within)~.heading{display:none}
  .titlemail{min-height:31px}.heading{padding-block:4px}.titlemail h1{font-size:18px}
  .tab,.compose{height:50px}.compose>span{margin-top:-10px;width:43px;height:40px}.line{padding-block:4px}footer{padding-block:6px}.main,.sec{height:45px}
- .reader>.line{padding-block:calc(var(--top) + 3px) 4px}.trial{display:none}.pushhint{display:none}
+ .reader>.line{padding-block:calc(var(--top) + 3px) 4px}.trial{padding-block:2px;font-size:11px}.pushhint{display:none}
 }
 @media(max-height:575px) and (min-width:650px){
  .toparea:has(.search){display:flex;align-items:center;gap:15px;padding-block:calc(var(--top) + 5px) 5px}
- .toparea .apptitle{flex:1.15;min-width:0}.toparea .search{flex:1;margin:0}
+ .toparea .apptitle{flex:1.15 1 0;min-width:274px}.toparea .search{flex:1 1 0;min-width:0;margin:0}
  .heading{display:flex;align-items:center;gap:12px}.titlemail{flex:1}.quick{padding:0}
 }
 @media(min-width:801px){:root{--gutter:34px}#app,.splash:before{max-width:860px}.toparea{padding-block:18px}.openrow{padding-block:16px}.heading{display:flex;align-items:center;gap:12px}.titlemail{flex:1}.quick{padding:0}.search{margin-top:14px}.reading{padding-top:28px}}
