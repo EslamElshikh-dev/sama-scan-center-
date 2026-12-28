@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { site } from "@/lib/site";
 import './eslam-developer-credit.css';
 
 // Website design/development credit. Editorial authors and business rights stay separate.
@@ -20,8 +21,8 @@ const developerCredit = {
     },
     {
       "@type": "WebSite",
-      "@id": "https://samascan.vercel.app/#website",
-      "url": "https://samascan.vercel.app",
+      "@id": `${site.siteUrl}/#website`,
+      "url": site.siteUrl,
       "creator": {
         "@id": "https://www.eslam-elshikh.com/#person"
       },
