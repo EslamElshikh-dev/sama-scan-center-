@@ -110,3 +110,26 @@ dialog p{font-size:16px;margin-bottom:13px}
 @media(max-height:575px){.toparea{padding-top:5px}.apptitle{height:42px}.titlemail{margin:0 0 4px}.titlemail h1{font-size:21px}.brand{margin-bottom:15px}.tab{height:53px}.compose{height:44px;bottom:75px}.line{padding-block:4px}footer{padding-block:6px}.main,.sec{height:45px}}
 @media(min-width:801px){#app{max-width:880px}.toparea{padding-inline:38px}.threads,.reading,.writing{padding-inline:37px}.compose{left:37px}.splash:before{max-width:880px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.panel .personal{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:400;color:#36576a;margin:16px 0 11px;font-size:14.5px}
+.panel .personal input{accent-color:#00767b;width:19px;height:19px;padding:0;margin:0;flex:none;box-shadow:none;cursor:pointer}
+.notice:empty{margin:9px 0 18px}
+.bellbtn{position:relative}.bellbtn.active{color:#007779;background:#c6f2e9}
+.bellbtn.active:after{content:"";width:9px;height:9px;position:absolute;background:#009c7f;border-radius:50%;border:2px solid #ebfffd;top:4px;right:5px}
+.pushhint{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d1edec;background:#f0fbfa;padding:0 12px;flex:none}
+.pushhint button{font-size:14px;color:#006873;font-weight:700;padding:4px 9px;min-height:44px}
+.bellart{margin:17px auto 20px;background:#e4f7f6;color:#007384;width:65px;height:65px;display:grid;place-items:center;border-radius:22px;box-shadow:0 0 0 7px #f3fbfb}
+.bellart.live{color:#fff;background:#00867d}.feedback{font-size:14.5px;color:#075d65;line-height:1.85;background:#eaf9f7;padding:12px 15px;border-radius:12px;margin-top:11px}
+.feedback:empty{display:none}.feedback+small{margin-top:14px;font-size:13.5px}
+.danger{color:#9b373b}.how{display:block;color:#006971;font-weight:bold}
+.shell .toparea{background:radial-gradient(ellipse at 0 0,#cef6f3,transparent 65%),linear-gradient(167deg,#e3fbf9,#f0fbfb)}
+.apptitle{gap:5px}.apptitle .appicon{margin-left:4px}.search{box-shadow:0 4px 9px #116c7107}
+.tabs{box-shadow:0 -4px 15px #0a474804}.row.unread .sender{color:#05394c}
+.tab.active>span{background:linear-gradient(120deg,#d5f9f3,#c9f0ea);color:#006c71}.tab>span{height:32px}
+.row{padding-block:16px}.row:active{background:#f1f9f9}.paper{overflow-wrap:anywhere}.reader .line{min-height:67px}
+#letter .senderlabel{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:#416576}
+#letter .senderlabel bdi{font-size:14.5px;color:#006573;background:#e6f7f5;padding:3px 10px;border-radius:12px;overflow-wrap:anywhere}
+@media(max-width:370px){.apptitle{gap:1px;font-size:18px}.apptitle .appicon{width:34px}.toparea{padding-inline:15px}.personal span{font-size:13px}.pushhint button{font-size:13px}.shell .toparea{padding-bottom:10px}}
+@media(max-height:720px){.brand{margin-bottom:18px}.brand .appicon{width:74px}.brand h1{font-size:34px}.signature{margin-top:15px}.splash{padding-block:calc(var(--top) + 15px) calc(var(--bottom) + 13px)}.panel{padding-block:20px 14px}.panel input{height:47px}.panel label{margin-top:10px}.panel p{margin-bottom:10px}.panel .muted{margin-top:9px}.titlemail{margin:4px 0 10px}.tabs .tab{height:58px}.compose{bottom:calc(83px + var(--bottom))}}
+@media(prefers-reduced-motion:no-preference){.tab span,.simple,.compose,.me{transition:background-color .15s,transform .17s}.tab:active span,.simple:active,.me:active,.compose:active{transform:scale(.94)}.bellart,dialog[open]{animation:rise .16s ease-out}@keyframes rise{from{opacity:.5;transform:translateY(7px)}}}
+

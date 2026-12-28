@@ -4,5 +4,11 @@
     "deploymentEnabled": {
       "review/samascan-conversion-measurement": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/mail/notify",
+      "schedule": "* * * * *"
+    }
+  ]
 }

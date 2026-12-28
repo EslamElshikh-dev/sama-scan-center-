@@ -9,8 +9,8 @@ const html = `<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="/mail/icon-96.png"><link rel="apple-touch-icon" href="/mail/icon-192.png">
 <link rel="manifest" href="/mail/app.webmanifest">
-<link rel="stylesheet" href="/mail/style.css?v=1">
-<script defer src="/mail/client.js?v=1"></script>
+<link rel="stylesheet" href="/mail/style.css?v=2">
+<script defer src="/mail/client.js?v=2"></script>
 </head><body>
 <div id="app"><div class="startup"><img src="/mail/icon-192.png" width="104" height="104" alt=""><h1>سما ميل</h1><noscript>فعّل جافاسكربت لفتح بريدك.</noscript></div></div>
 <div role="status" aria-live="polite" id="toast" hidden></div>

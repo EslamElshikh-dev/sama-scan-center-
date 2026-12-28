@@ -22,6 +22,7 @@ const paths={
 };
 const icon=(n,s=24,w=1.8,cl='')=>'<svg class="sym '+cl+'" aria-hidden="true" viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round">'+paths[n]+'</svg>';
 Object.assign(paths,{
+ bell:'<path d="M18 9a6 6 0 0 0-12 0c0 6-2.7 6.2-2.7 8a1 1 0 0 0 1 1h15.4a1 1 0 0 0 1-1c0-1.8-2.7-2-2.7-8ZM10 21a3 3 0 0 0 4 0M12 2V1"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
  reload:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',
  eye:'<path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/>',
@@ -35,7 +36,7 @@ const phoneIcon='<img class="appicon" src="/mail/icon-192.png" alt="">';
 const head=(title,extra='')=>`<header class="line"><button class="simple" data-c="back" aria-label="رجوع">${icon("back")}</button><h2>${title}</h2>${extra}</header>`;
 const boxes={inbox:["الوارد","inbox"],outbox:["الصادر","outgoing"],sent:["المرسلة","send"],drafts:["المسودات","draft"]};
 const labels={inbox:"البريد الوارد",sent:"الرسائل المرسلة",outbox:"البريد الصادر",drafts:"المسودات"};
-const errors={credentials:"تحقق من اسم المستخدم وكلمة المرور.",service:"تعذّر الاتصال بنظام المركز. حاول بعد قليل.",provider:"تعذّر الاتصال بخادم البريد. حاول مجددًا.",blocked:"حدّث الصفحة لفتح جلسة آمنة.",unbound:"هذا الحساب غير مفعّل للبريد.",password:"اختر كلمة مرور جديدة من ١٢ حرفًا على الأقل، بحد أقصى ٧٢ بايت.",different:"تغيّر الحساب المفتوح. سجّل الدخول مجددًا.",offline:"تحقق من اتصال الإنترنت ثم حاول مجددًا.",rate_limit:"وصلت إلى حد المحاولات. حاول بعد ١٥ دقيقة.",large:"الحد الأقصى ٥ مرفقات بإجمالي ٣ ميجابايت.",large_read:"حجم الرسالة كبير. افتحها في تطبيق البريد الأساسي.",folder:"لم يتوفر هذا المجلد لدى مزوّد البريد.",missing:"تغيّرت الرسالة. حدّث القائمة.",address:"أدخل عنوان بريد صحيحًا. افصل العناوين بفاصلة.",invalid:"راجع بيانات الرسالة وحاول مجددًا.",empty:"اكتب موضوعًا أو نصًا للرسالة.",save:"لم نتمكن من حفظ المسودة.",refused:"لم يقبل الخادم الإرسال. تحقّق من العناوين.",uncertain:"لم نتأكد من الإرسال. راجع المرسلة قبل المحاولة مجددًا.",duplicate:"عولج طلب الإرسال مسبقًا. راجع المرسلة أولًا."};
+const errors={test_wait:"انتظر ٣٠ ثانية قبل اختبار الإشعارات مرة أخرى.",unavailable:"خدمة الإشعارات غير متاحة حاليًا.",push_invalid:"تعذّر ربط الجهاز. افتح الرابط في المتصفح الرئيسي وأعد المحاولة.",subscription_expired:"انتهى اشتراك هذا الجهاز. فعّل الإشعارات مجددًا.",push_failed:"تعذّر إرسال التنبيه التجريبي. أعد المحاولة بعد قليل.",credentials:"تحقق من اسم المستخدم وكلمة المرور.",service:"تعذّر الاتصال بنظام المركز. حاول بعد قليل.",provider:"تعذّر الاتصال بخادم البريد. حاول مجددًا.",blocked:"حدّث الصفحة لفتح جلسة آمنة.",unbound:"هذا الحساب غير مفعّل للبريد.",password:"اختر كلمة مرور جديدة من ١٢ حرفًا على الأقل، بحد أقصى ٧٢ بايت.",different:"تغيّر الحساب المفتوح. سجّل الدخول مجددًا.",offline:"تحقق من اتصال الإنترنت ثم حاول مجددًا.",rate_limit:"وصلت إلى حد المحاولات. حاول بعد ١٥ دقيقة.",large:"الحد الأقصى ٥ مرفقات بإجمالي ٣ ميجابايت.",large_read:"حجم الرسالة كبير. افتحها في تطبيق البريد الأساسي.",folder:"لم يتوفر هذا المجلد لدى مزوّد البريد.",missing:"تغيّرت الرسالة. حدّث القائمة.",address:"أدخل عنوان بريد صحيحًا. افصل العناوين بفاصلة.",invalid:"راجع بيانات الرسالة وحاول مجددًا.",empty:"اكتب موضوعًا أو نصًا للرسالة.",save:"لم نتمكن من حفظ المسودة.",refused:"لم يقبل الخادم الإرسال. تحقّق من العناوين.",uncertain:"لم نتأكد من الإرسال. راجع المرسلة قبل المحاولة مجددًا.",duplicate:"عولج طلب الإرسال مسبقًا. راجع المرسلة أولًا."};
 const demo=new URLSearchParams(location.search).get("preview")==="1";
 let user=null,folder="inbox",filter="",query="",items=[],before=null,count=null,selected=null,version=0,scene="",timer,timeout,install;
 let queue=[],draft=null,lastRead=0,seq=0,returnScroll=0,loadedAt=0;
@@ -63,6 +64,7 @@ function popup(title,body){
  if(!modal.open)modal.showModal();
 }
 function reset(note=""){
+ release();
  document.body.classList.remove("locked");
  clearTimeout(timeout);user=null;queue=[];selected=null;draft=null;folder="inbox";query="";filter="";items=[];before=count=null;seq++;lastRead++;msg("");login(note);
 }
@@ -92,6 +94,7 @@ function login(note=""){
  ${change?"":'<label>اسم المستخدم<input name="name" dir="ltr" required maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username"></label>'}
  <label>${change?"كلمة المرور الجديدة":"كلمة المرور"}<span class="pwd"><input type="password" name="password" autocomplete="${change?"new-password":"current-password"}" required maxlength="72" dir="ltr">${button("eye","إظهار كلمة المرور","eye")}</span></label>
  ${change?'<label>تأكيد كلمة المرور<input type="password" name="confirm" dir="ltr" autocomplete="new-password" required></label>':""}
+ ${change?"":'<label class="personal"><input type="checkbox" name="remember" value="yes"><span>تذكّرني ١٤ يومًا على جهازي الخاص</span></label>'}
  <div role="alert" class="notice" id="error">${esc(note)}</div>
  <button class="main wide" type="submit">${change?"حفظ ومتابعة":"دخول"} ${icon("sign",22)}</button>
  </form>
@@ -105,7 +108,7 @@ function login(note=""){
   btn.disabled=true;btn.textContent="لحظة من فضلك…";$("error").textContent="";
   try{
     if(change){await api("change",{password:pw});reset("تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.");return}
-    const r=await api("login",{name:p.get("name").trim(),password:pw});f.reset();enter(r.profile);
+    const r=await api("login",{name:p.get("name").trim(),password:pw,remember:p.get("remember")==="yes"});f.reset();sharedTabs?.postMessage({type:"in",scope:r.profile.scope});enter(r.profile);
   }catch(e){if($("error"))$("error").textContent=safeError(e);btn.disabled=false;btn.textContent=change?"حفظ ومتابعة":"دخول"}
  };
 }
@@ -113,18 +116,21 @@ function enter(p){
  user=p;clearTimeout(timeout);
  timeout=setTimeout(()=>reset("انتهت جلسة البريد. سجّل الدخول مجددًا."),Math.max(p.expires-Date.now(),0));
  if(p.mustChange){login();return}
- home();refresh();
+ home();refresh();checkBell();
+ if(!demo&&new URLSearchParams(location.search).get("write")==="1"){history.replaceState(null,"","/mail");write()}
 }
 function home(){
  page("list",`<div class="shell">
  <div class="toparea">
- <div class="apptitle">${phoneIcon}سما ميل<span class="grow"></span>${button("refresh","تحديث البريد","reload")}<button data-c="me" class="me" aria-label="حسابي">${icon("user",26,1.95)}</button></div>
+ <div class="apptitle">${phoneIcon}سما ميل<span class="grow"></span>${button("refresh","تحديث البريد","reload")}${demo?"":'<button type="button" class="simple bellbtn" id="bell" data-c="bell" aria-label="إشعارات البريد">'+icon("bell",23)+'</button>'}<button data-c="me" class="me" aria-label="حسابي">${icon("user",26,1.95)}</button></div>
  <div class="titlemail"><h1>${labels[folder]}</h1><span id="count" hidden></span><span class="grow"></span>${folder==="outbox"?"":button("filter","تصفية البريد","filter")}</div>
  ${folder==="outbox"?"":`<form class="search" role="search" id="search"><button type="submit" aria-label="بحث">${icon("search",21)}</button><input type="search" name="q" aria-label="بحث في البريد" value="${esc(query)}" maxlength="100" placeholder="بحث في البريد" enterkeyhint="search" autocomplete="off"></form>`}
  <div id="filters"></div></div>
+ <div class="pushhint" id="tips" hidden><button data-c="bell">${icon("bell",19)} فعّل تنبيهات البريد الجديد</button><button data-c="skipTip" aria-label="إخفاء الاقتراح">${icon("close",18)}</button></div>
  <div id="threads" class="threads"></div>
  <button type="button" data-c="write" class="compose">${icon("write",22,1.95)} إنشاء رسالة</button>
  <nav class="tabs" aria-label="مجلدات البريد">${Object.entries(boxes).map(([f,[label,sym]])=>`<button class="tab ${folder===f?"active":""}" data-c="folder" data-id="${f}" aria-current="${folder===f?"page":"false"}"><span>${icon(sym,23,1.9)}</span>${label}${f==="outbox"&&queue.length?" ("+queue.length+")":""}</button>`).join("")}</nav></div>`);
+ showBell();
  if($("search")){
   $("search").onsubmit=e=>{e.preventDefault();const f=e.currentTarget;query=f.elements.q.value.trim();f.elements.q.blur();refresh()};
   $("search").elements.q.oninput=e=>{if(!e.target.value&&query){query="";refresh()}};
@@ -138,7 +144,7 @@ function row(m,i){
  <span class="initial ${badge}">${esc(Array.from(name)[0]?.toUpperCase())}</span>
  <span class="info"><span class="sender"><bdi>${esc(name)}</bdi><time>${esc(when(m.time))}</time></span>
  <span class="subject"><bdi>${esc(s)}</bdi>${m.attachment?icon("clip",17,1.8,"clip"):""}${m.starred?icon("star",17,1.8,"star"):""}</span>
- <span class="excerpt" dir="auto">${esc(m.preview||m.from?.[0]?.address&&folder==="inbox"&&m.from[0].address!==name&&m.from[0].address||m.to?.[0]?.address||"")}</span></span></button>`
+ <span class="excerpt" dir="auto">${esc(m.preview||(folder==="inbox"?m.from?.[0]?.address:m.to?.[0]?.address)||"")}</span></span></button>`
 }
 function empty(text,retry=false){return `<div class="blank">${icon(retry?"reload":boxes[folder][1],43,1.3)}<p>${esc(text)}</p>${retry?'<button data-c="refresh">حاول مجددًا</button>':""}</div>`}
 function list(){
@@ -160,7 +166,7 @@ async function refresh(more=false,quiet=false){
  try{
    const r=await api("list",{folder,query,filter,before:more?before:null});
    if(id!==seq||version!==ver)return;
-   items=more?items.concat(r.items):r.items;before=r.before;count=r.unread;loadedAt=Date.now();
+   items=more?items.concat(r.items):r.items;before=r.before;count=r.unread;loadedAt=Date.now();if(folder==="inbox"&&count!==null)badge(count);
    list();node.scrollTop=quiet||more?pos:0;
  }catch(e){
    if(ver!==version||id!==seq)return;
@@ -186,7 +192,7 @@ async function openRow(i){
    if(id!==lastRead||version!==ver){msg("");return;}
    msg("");
    const old=items.find(t=>t.id===item.id);
-   if(old){if(old.unread&&folder==="inbox"&&count)count--; Object.assign(old,{unread:m.unread,preview:m.text.slice(0,130)});}
+   if(old){if(old.unread&&folder==="inbox"&&count){count--;badge(count)} Object.assign(old,{unread:m.unread,preview:m.text.slice(0,130)});}
    selected=m;navigate();
    page("read",`<div class="reader">${head(boxes[folder][0],button("star","تمييز الرسالة","star")+button("unread","تحديد كغير مقروءة","mail"))}
    <div class="reading"><h1 dir="auto">${esc(m.subject||"بدون موضوع")}</h1>
@@ -265,13 +271,14 @@ async function write(mode="new",failed=null){
  $("letter").onsubmit=e=>{e.preventDefault();submit(false)};
 }
 function finished(){
- if(scene==="list"){if(folder==="outbox")home();list();if(folder==="sent"||folder==="drafts")refresh(false,true)}
+ if(scene==="list"){if(folder==="outbox")home();const b=mount.querySelector('[data-id="outbox"]');if(b&&b.lastChild?.nodeType===3)b.lastChild.nodeValue=boxes.outbox[0]+(queue.length?" ("+queue.length+")":"");list();if(folder==="sent"||folder==="drafts")refresh(false,true)}
 }
 async function submit(save){
  const d=draft;if(!d||d.busy||d.loading)return;
  Object.assign(d,Object.fromEntries(new FormData($("letter"))));
  if(!save&&!d.to.trim())return msg(errors.address);
  if(!d.text.trim()&&!d.subject.trim()&&!d.files.length)return msg(errors.empty);
+ if(!demo&&!navigator.onLine)return msg("أنت غير متصل. اترك الرسالة مفتوحة وأعد المحاولة بعد عودة الاتصال.");
  if(demo&&!save)return msg("المعاينة للعرض فقط. سجّل الدخول لإرسال بريد حقيقي.");
  if(!save&&!d.subject.trim()&&!confirm("إرسال الرسالة بدون موضوع؟"))return;
  d.busy=true;const scope=user.scope;
@@ -298,6 +305,8 @@ function wantBack(){
 }
 function account(){
  popup("حسابي",`<div class="identity"><b>${esc(user.display)}</b><bdi dir="ltr">${esc(user.address)}</bdi></div>
+ ${demo?"":'<button class="choice" data-c="bell">'+icon("bell")+'إشعارات البريد<span class="grow"></span><small>'+(bellOn?"مفعّلة":"الإعدادات")+'</small></button>'}
+ <button class="choice" data-c="shareInstall">${icon("share")} مشاركة رابط التثبيت</button>
  <button class="choice" data-c="install">${icon("phone")} إضافة إلى الشاشة الرئيسية</button>
  <button class="choice danger" data-c="logout">${icon("sign")}${demo?"إنهاء المعاينة":"تسجيل الخروج"}</button>`);
 }
@@ -314,7 +323,7 @@ async function logout(){
  if(demo)return location.replace("/mail");
  if(queue.length&&!confirm("هناك رسائل في الصادر. عند الخروج ستفقد نسخها على هذا الجهاز. هل تريد الخروج؟"))return;
  const old=user?.scope;modal.close();document.body.classList.add("locked");
- try{await api("logout");reset("تم تسجيل الخروج.")}
+ try{await api("logout");sharedTabs?.postMessage({type:"out",scope:old});await forgetDevice(old,true).catch(()=>{});reset("تم تسجيل الخروج.")}
  catch{if(old===user?.scope){reset("تعذّر تأكيد الخروج. أعد الاتصال وسجّل الخروج.");mount.innerHTML='<div class="startup"><h2>لم يكتمل تسجيل الخروج</h2><button class="main" data-c="retryLogout">إعادة المحاولة</button></div>';user={scope:old};scene="retryLogout"}}
  finally{document.body.classList.remove("locked")}
 }
@@ -326,6 +335,10 @@ document.addEventListener("click",async event=>{
   case "close":modal.close();break;
   case "eye":{const pwd=$("credentials").elements.password;pwd.type=pwd.type==="text"?"password":"text";el.setAttribute("aria-label",pwd.type==="text"?"إخفاء كلمة المرور":"إظهار كلمة المرور");break}
   case "me":account();break;
+  case "bell":bellPanel();break;
+  case "pushEnable":case "pushTest":case "pushDisable":await pushAction(cmd);break;
+  case "skipTip":alertHidden=true;showBell();break;
+  case "shareInstall":await shareInstall();break;
   case "retryLogout":case "logout":await logout();break;
   case "install":await installApp();break;
   case "folder":choose(el.dataset.id);break;
@@ -363,7 +376,7 @@ document.addEventListener("visibilitychange",async()=>{
  if(!user||demo||scene==="retryLogout"){if(!document.hidden)document.body.classList.remove("locked");return;}
  if(document.hidden){document.body.classList.add("locked");return}
  const old=user.scope;
- try{const r=await api("me");if(user?.scope!==old)return;if(r.profile.scope!==old)reset("تغيّر الحساب. سجّل الدخول مجددًا.");else if(scene==="list"&&Date.now()-loadedAt>30000)refresh(false,true);}
+ try{const r=await api("me");if(user?.scope!==old)return;if(r.profile.scope!==old)reset("تغيّر الحساب. سجّل الدخول مجددًا.");else{if(scene==="list"&&Date.now()-loadedAt>30000)refresh(false,true);if(!bellBusy&&bellOn)checkBell()}}
  catch{if(user?.scope===old)reset("تعذّر تأكيد الجلسة. سجّل الدخول مجددًا.")}
  finally{if(!document.hidden)document.body.classList.remove("locked")}
 });
@@ -391,8 +404,159 @@ function sample(action,p){
  }
  throw Error("invalid");
 }
+const appMode=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+const iosPhone=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const alertsAvailable=()=>!!(window.isSecureContext&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window&&"caches" in window);
+const sharedTabs=!demo&&"BroadcastChannel" in window?new BroadcastChannel("sama-mail-sessions"):null;
+const pushCache="sama-mail-device-v2",pushSlot="/mail/.notification-binding";
+let bellOn=false,alertHidden=false,bellBusy=false,swReady=null,watchId=0;
+const sw=()=>Promise.race([swReady||Promise.reject(Error("unavailable")),new Promise((_,reject)=>setTimeout(()=>reject(Error("unavailable")),10000))]);
+const current=scope=>!!scope&&scope===user?.scope&&!demo;
+async function binding(){
+ if(!("caches" in window))return null;
+ const cached=await(await caches.open(pushCache)).match(pushSlot);
+ return cached?cached.json():null;
+}
+function badge(n){
+ if(demo||!user||!bellOn)return;
+ if(n>0&&navigator.setAppBadge)navigator.setAppBadge(n).catch(()=>{});
+ else if(n===0&&navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
+}
+async function forgetDevice(scope,unsubscribe=false){
+ if(!scope||demo||!alertsAvailable())return;
+ const cached=await binding().catch(()=>null);
+ if(!cached||cached.scope!==scope)return;
+ const cache=await caches.open(pushCache);
+ await cache.delete(pushSlot);
+ if(navigator.clearAppBadge)await navigator.clearAppBadge().catch(()=>{});
+ const reg=await navigator.serviceWorker.getRegistration("/mail");
+ if(!reg)return;
+ if(reg.getNotifications)for(const n of await reg.getNotifications())if(n.data?.scope===scope)n.close();
+ if(unsubscribe&&!(await binding())){const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}
+}
+function showBell(){
+ const btn=$("bell");if(!btn)return;
+ btn.classList.toggle("active",bellOn);
+ btn.setAttribute("aria-label",bellOn?"إشعارات البريد مفعّلة":"إشعارات البريد");
+ const suggest=$("tips");
+ if(suggest)suggest.hidden=!!(alertHidden||bellOn||!user?.pushKey||folder!=="inbox"||demo||!alertsAvailable()||Notification.permission==="denied"||(!appMode()&&iosPhone()));
+}
+async function checkBell(){
+ const scope=user?.scope;if(!current(scope)||user.mustChange||!alertsAvailable()||bellBusy||!user.pushKey)return;
+ const run=++watchId;
+ try{
+  const prev=await binding();if(!current(scope)||run!==watchId)return;
+  if(prev&&prev.scope!==scope){await forgetDevice(prev.scope,true);if(!current(scope)||run!==watchId)return}
+  if(Notification.permission!=="granted"){
+   if(prev?.scope===scope){await api("pushDisable");await forgetDevice(scope,true)}
+   if(current(scope)){bellOn=false;showBell()}return;
+  }
+  const reg=await sw(),sub=await reg.pushManager.getSubscription();
+  if(!current(scope)||run!==watchId)return;
+  const enabled=sub&&(await api("pushStatus",{endpoint:sub.endpoint})).enabled;
+  if(!current(scope)||run!==watchId)return;
+  bellOn=!!enabled;
+  if(bellOn){
+   await (await caches.open(pushCache)).put(pushSlot,Response.json({scope,expires:user.expires}));
+   if(count!==null)badge(count);
+  }else if(prev?.scope===scope)await forgetDevice(scope);
+  showBell();
+ }catch{/* Leave mail usable if a platform service is unavailable. */}
+}
+function bellPanel(note=""){
+ if(!user||demo)return;
+ const needsHome=iosPhone()&&!appMode();
+ const unavailable=!alertsAvailable()||!user.pushKey;
+ const declined=alertsAvailable()&&Notification.permission==="denied";
+ const wrap=(text,button="")=>'<p>'+text+'</p>'+button;
+ const action=(label,cmd)=>'<button class="main wide" data-c="'+cmd+'" '+(bellBusy?"disabled":"")+'>'+label+'</button>';
+ let body;
+ if(needsHome)body=wrap("أضف سما ميل إلى الشاشة الرئيسية في سفاري، ثم افتحه من أيقونته وفعّل الإشعارات.",'<a class="how" href="/mail/install">عرض خطوات التثبيت</a>');
+ else if(unavailable)body=wrap("الإشعارات غير متاحة في هذه النافذة. جرّب أحدث إصدار من متصفح جهازك وافتح سما ميل من الشاشة الرئيسية.");
+ else if(declined)body=wrap("إذن الإشعارات مغلق. اسمح بإشعارات سما ميل من إعدادات الجهاز أو أذونات الموقع، ثم عد إلى التطبيق واضغط على الجرس.");
+ else if(bellOn)body=wrap("التنبيهات مفعّلة على هذا الجهاز. يظهر تنبيه عام عند وصول بريد جديد، دون اسم المرسل أو محتوى الرسالة.",action("اختبار الإشعارات","pushTest")+'<button class="muted danger" data-c="pushDisable" '+(bellBusy?"disabled":"")+'>إيقاف الإشعارات على هذا الجهاز</button>');
+ else body=wrap("يصلك تنبيه عام عند وصول بريد جديد حتى لو كان التطبيق مغلقًا. لن يظهر اسم المرسل أو نص الرسالة على شاشة القفل.",action("تفعيل الإشعارات","pushEnable"));
+ const until=new Date(user.expires).toLocaleString("ar-EG",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});
+ popup("إشعارات البريد",'<div class="bellart '+(bellOn?"live":"")+'">'+icon("bell",31)+'</div>'+body+'<div class="feedback" role="status">'+esc(note)+'</div><small>ترتبط الإشعارات بجلسة هذا الجهاز وتتوقف عند الخروج أو انتهاء الجلسة في '+esc(until)+'.</small>');
+}
+async function pushAction(action){
+ const scope=user?.scope;if(!current(scope)||bellBusy||!alertsAvailable())return;
+ bellBusy=true;watchId++;
+ let note="";
+ try{
+  if(action==="pushEnable"){
+    // Ask only in response to the person's explicit tap.
+    const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+    if(permission!=="granted"){note="لم يتم تفعيل الإشعارات.";return}
+    if(!current(scope))return;
+    bellPanel("جارٍ ربط هذا الجهاز ببريدك…");
+    const reg=await sw();
+    const key=user.pushKey.replace(/-/g,"+").replace(/_/g,"/");
+    const bytes=Uint8Array.from(atob(key+"=".repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
+    let sub=await reg.pushManager.getSubscription();
+    const previous=sub?.options?.applicationServerKey;
+    if(sub&&(!previous||new Uint8Array(previous).length!==bytes.length||new Uint8Array(previous).some((b,i)=>b!==bytes[i]))){await sub.unsubscribe();sub=null}
+    if(!current(scope))return;
+    sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+    if(!current(scope))return;
+    const cache=await caches.open(pushCache);
+    await cache.put(pushSlot,Response.json({scope,expires:user.expires}));
+    try{await api("pushEnable",{subscription:sub.toJSON()})}
+    catch(e){await forgetDevice(scope,true).catch(()=>{});throw e}
+    if(!current(scope))return;
+    bellOn=true;alertHidden=true;if(count!==null)badge(count);
+    note="تم تفعيل التنبيهات. جرّب إرسال إشعار إلى جهازك.";
+  }else if(action==="pushDisable"){
+    bellPanel("جارٍ إيقاف التنبيهات…");
+    await api(action);if(!current(scope))return;
+    bellOn=false;alertHidden=true;
+    await forgetDevice(scope,true).catch(()=>{});
+    note="تم إيقاف التنبيهات على هذا الجهاز.";
+  }else{
+    const sub=await(await sw()).pushManager.getSubscription();
+    if(!sub)throw Error("subscription_expired");
+    bellPanel("جارٍ إرسال إشعار الاختبار…");
+    await api("pushTest",{endpoint:sub.endpoint});
+    note="أُرسل إشعار الاختبار. إذا لم يظهر، راجع إعدادات الإشعارات ووضع التركيز.";
+  }
+  sharedTabs?.postMessage({type:"bell",scope});
+ }catch(e){
+  if(e.message==="subscription_expired"&&current(scope)){bellOn=false;await forgetDevice(scope,true).catch(()=>{})}
+  note=Object.hasOwn(errors,e.message)?safeError(e):"تعذّر إتمام الخطوة. افتح سما ميل من متصفح الجهاز وتحقّق من أذونات الإشعارات.";
+ }finally{
+  bellBusy=false;
+  if(current(scope)){showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel(note);else if(note)msg(note)}
+ }
+}
+if(sharedTabs)sharedTabs.onmessage=e=>{
+ if(!user)return;
+ if(e.data?.type==="out"&&current(e.data.scope)||e.data?.type==="in"&&!current(e.data.scope))reset("تغيّرت جلسة البريد في نافذة أخرى.");
+ if(e.data?.type==="bell"&&current(e.data.scope))checkBell();
+};
+if(!demo&&"serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{
+ if(!current(e.data?.scope)||user.mustChange)return;
+ if(scene!=="list"){msg("وصل بريد جديد. افتح الوارد عند الانتهاء.");return}
+ if(e.data.type==="open-inbox")choose("inbox");
+ else if(e.data.type==="new-mail"&&folder==="inbox"&&!query&&!filter)refresh(false,true);
+ else if(e.data.type==="new-mail")msg("وصل بريد جديد.");
+});
+function release(){
+ const scope=user?.scope;
+ bellOn=false;alertHidden=false;watchId++;
+ if(scope&&!demo)forgetDevice(scope).catch(()=>{});
+}
+function shareInstall(){
+ const url=location.origin+"/mail/install";
+ if(navigator.share)return navigator.share({title:"سما ميل",text:"ثبّت سما ميل لفتح بريدك في مركز سما سكان.",url}).catch(e=>{if(e.name!=="AbortError")msg("افتح صفحة التثبيت لمشاركة الرابط.")});
+ if(navigator.clipboard)return navigator.clipboard.writeText(url).then(()=>{modal.close();msg("تم نسخ رابط التثبيت")}).catch(()=>msg("افتح صفحة التثبيت لمشاركة الرابط."));
+ popup("رابط تثبيت سما ميل",'<p>اضغط مطوّلًا على الرابط لنسخه ومشاركته مع الفريق.</p><a dir="ltr" class="how" href="/mail/install">'+esc(url)+'</a>');
+}
+
 async function boot(){
- if("serviceWorker" in navigator&&!demo)navigator.serviceWorker.register("/mail/sw.js",{scope:"/mail",updateViaCache:"none"}).catch(()=>{});
+ if("serviceWorker" in navigator&&!demo){
+  swReady=navigator.serviceWorker.register("/mail/sw.js",{scope:"/mail",updateViaCache:"none"}).then(()=>navigator.serviceWorker.ready);
+  swReady.catch(()=>{});
+ }
  if(demo)return enter({display:"حساب تجريبي",address:"mail@example.com",scope:"demo",expires:Date.now()+3600000});
  try{enter((await api("me")).profile)}catch(e){login(e.message==="credentials"?"":safeError(e))}
 }
