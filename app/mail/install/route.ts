@@ -9,7 +9,9 @@ const html = `<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="/mail/icon-96.png"><link rel="apple-touch-icon" href="/mail/icon-192.png">
 <link rel="manifest" href="/mail/app.webmanifest">
-<link rel="stylesheet" href="/mail/install.css?v=2">
+<link rel="preload" href="/mail/SansArabic-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/mail/KufiArabic-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/mail/install.css?v=3">
 <script defer src="/mail/install.js?v=2"></script>
 </head><body>
 <main>

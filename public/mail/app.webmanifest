@@ -8,7 +8,7 @@
   "id": "/mail",
   "display": "standalone",
   "background_color": "#08394e",
-  "theme_color": "#dcf8f6",
+  "theme_color": "#07374c",
   "icons": [
     {
       "src": "/mail/icon-192.png",

@@ -1,6 +1,6 @@
-@font-face{font-family:Sama;src:url('/mail/SansArabic-Regular.woff') format("woff");font-weight:400;font-display:swap}
-@font-face{font-family:Sama;src:url('/mail/SansArabic-Bold.woff') format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:Kufi;src:url('/mail/KufiArabic-Bold.woff') format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:Sama;src:url('/mail/SansArabic-Regular.woff2') format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Sama;src:url('/mail/SansArabic-Bold.woff2') format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Kufi;src:url('/mail/KufiArabic-Bold.woff2') format("woff2");font-weight:700;font-display:swap}
 *{box-sizing:border-box}body,h1,p,ol{margin:0}body{font:16px/1.75 Sama,Tahoma,sans-serif;color:#13394c;background:#ebf5f7;min-height:100dvh;display:grid;place-items:center}button,a{font:inherit;font-weight:700;border:none;text-decoration:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:inherit;gap:9px;min-height:44px;-webkit-tap-highlight-color:transparent}button{background:none;padding:0}button:focus-visible,a:focus-visible{outline:3px solid #ecad44;outline-offset:3px}button:active,a:active{filter:brightness(.92)}[hidden]{display:none!important}
 main{width:100%;max-width:505px;background:white;min-height:100dvh;box-shadow:0 22px 80px #062d481c}
 section{color:white;background:repeating-radial-gradient(ellipse 620px 790px at 114% 150%,transparent 0 48px,#ffffff10 49px 50px),radial-gradient(ellipse at 10% 80%,#088698,transparent 67%),linear-gradient(134deg,#0a5064,#062d43);padding:calc(13px + env(safe-area-inset-top,0px)) 23px 31px;border-radius:0 0 34px 34px}

@@ -35,8 +35,8 @@ test("batch one IMAP read per mailbox, notify only matching live registrations a
   return {ok:true};
  };
  const report=await dispatch({accounts:{[address]:"fixture"}},conf,invoke,async user=>{
-  scans++;assert.equal(user.address,address);return {last:24,next:25,epoch:19};
- },async(c,j,kind)=>{assert.equal(kind,"new");if(j.lease===2)throw Object.assign(new Error("gone"),{statusCode:410});sent.push(j.lease)});
+  scans++;assert.equal(user.address,address);return {last:24,next:25,epoch:19,unread:7};
+ },async(c,j,kind,meta)=>{assert.equal(kind,"new");assert.equal(meta.unread,7);assert.match(meta.eventId,/^[a-f0-9]{24}$/);assert.deepEqual(Object.keys(meta).sort(),["eventId","unread"]);if(j.lease===2)throw Object.assign(new Error("gone"),{statusCode:410});sent.push(j.lease)});
  assert.equal(scans,1);assert.deepEqual(sent,[0]);assert.equal(report.expired,1);assert.equal(report.delivered,1);
  assert.equal(completed.find(d=>d.lease===2).outcome,"expired");
  assert.equal(completed.find(d=>d.lease===4).outcome,"ok");
@@ -89,4 +89,33 @@ test("web app alerts show no email data, reject stale bindings and reuse an open
  assert.equal(focused,true);assert.equal(messages[1].type,"open-inbox");
  await firePush(scope,"test");assert.equal(notifications.length,2);
  state.expires=0;await firePush(scope);assert.equal(notifications.length,2);
+});
+
+test("retry deduplication, numeric badge and test receipt are isolated from demo and CRM tabs",async()=>{
+ const events={},shown=[],posted=[],badges=[],memory=new Map();
+ const state={scope,expires:Date.now()+600000};
+ const cache={
+  match:async k=>k.endsWith("binding")?Response.json(state):memory.get(k)?.clone(),
+  put:async(k,v)=>memory.set(k,v)
+ };
+ const origin="https://example.org";
+ const tabs=["/mail?preview=1","/mail","/crm","/mail/install"].map(url=>({url:origin+url,postMessage:m=>posted.push({url,m})}));
+ const self={location:{origin},navigator:{setAppBadge:async n=>badges.push(n)},
+   registration:{showNotification:async(title,n)=>shown.push(n)},clients:{matchAll:async()=>tabs},
+   addEventListener:(name,fn)=>{events[name]=fn}};
+ vm.runInNewContext(readFileSync("public/mail/sw.js","utf8"),{self,URL,Response,caches:{open:async()=>cache}});
+ function fire(kind,eventId,unread=3){
+   let task;events.push({data:{json:()=>({kind,eventId,unread,scope,subject:"private"})},waitUntil:t=>{task=t}});return task;
+ }
+ const id="c".repeat(24);
+ await Promise.all([fire("new",id),fire("new",id)]);
+ assert.equal(shown.length,1);assert.deepEqual(badges,[3]);assert.equal(posted.length,1);
+ assert.equal(posted[0].url,"/mail");assert.equal(posted[0].m.unread,3);
+ await fire("new","b".repeat(24),5);await fire("test",null);
+ assert.deepEqual(badges,[3,5]);assert.equal(posted[2].m.type,"test-shown");
+ assert.doesNotMatch(JSON.stringify(shown),/private|unread|eventId/);
+ assert.equal(memory.size,1);
+ for(const path of ["/mail/api","/mail/notify","/mail","/mail/install","/crm","/mail/client.js?v=other","/mail/.notification-binding"]){
+   events.fetch({request:{url:origin+path,method:"GET",mode:"cors"},respondWith:()=>assert.fail("Unexpected cache path "+path)});
+ }
 });

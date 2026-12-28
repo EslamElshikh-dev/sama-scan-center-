@@ -1,10 +1,33 @@
-// The only device state kept here is a random session marker and expiry.
-// Never cache credentials, message data, API responses or attachments.
+// A release-specific allowlist for UI assets. Never persist mail, HTML, API or attachment responses.
 const storeName="sama-mail-device-v2",marker="/mail/.notification-binding";
+const ui="sama-mail-ui-v3";
+const assets=new Set(["/mail/style.css?v=3","/mail/client.js?v=3","/mail/install.css?v=3",
+ "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2",
+ "/mail/icon-192.png","/mail/icon-96.png","/sama-scan-icon.png"]);
 self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
-self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+ await self.clients.claim();
+ try{
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(k=>k.startsWith("sama-mail-ui-")&&k!==ui).map(k=>caches.delete(k)));
+ }catch{/* Cache storage is optional. */}
+})()));
+async function asset(request){
+ const cache=await caches.open(ui).catch(()=>null);
+ const hit=await cache?.match(request).catch(()=>null);
+ if(hit)return hit;
+ const res=await fetch(request);
+ if(cache&&res.ok&&!res.redirected&&/^(?:image\/png|font\/woff2|(?:text|application)\/(?:css|javascript))\b/i.test(res.headers.get("content-type")||"")){
+  await cache.put(request,res.clone()).catch(()=>{});
+ }
+ return res;
+}
 self.addEventListener("fetch",event=>{
  const url=new URL(event.request.url);
+ if(url.origin!==self.location.origin||event.request.method!=="GET")return;
+ if(assets.has(url.pathname+url.search)&&event.request.mode!=="navigate"){
+   event.respondWith(asset(event.request));return;
+ }
  if(event.request.mode!=="navigate"||url.origin!==self.location.origin||!["/mail","/mail/install"].includes(url.pathname))return;
  event.respondWith(fetch(event.request).catch(()=>new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سما ميل</title><body style="font:18px/1.8 system-ui;background:#e9f8f9;color:#0c3749;display:grid;place-content:center;min-height:90vh;text-align:center"><main><h1>سما ميل</h1><p>أنت غير متصل بالإنترنت.<br>أعد الاتصال لفتح بريدك.</p><a href="/mail" style="display:inline-block;padding:9px 26px;background:#007582;border-radius:16px;color:white;text-decoration:none">حاول مجددًا</a></main></body></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})));
 });
@@ -18,21 +41,36 @@ async function binding(){
  const {scope,expires}=await cached.json();
  return expires>Date.now()?scope:null;
 }
+const lastEvent=marker+"-event";
+let pushQueue=Promise.resolve();
+async function receive(event){
+ let data;
+ try{data=event.data?.json()}catch{return}
+ if(!data||!["test","new"].includes(data.kind)||!data.scope||data.scope!==await binding())return;
+ const test=data.kind==="test",scope=data.scope;
+ const unread=Number.isSafeInteger(data.unread)&&data.unread>0?data.unread:null;
+ const id=!test&&/^[a-f0-9]{24}$/.test(data.eventId||"")?data.eventId:null;
+ const cache=id?await caches.open(storeName):null;
+ if(cache){
+   const previous=await cache.match(lastEvent);
+   if(previous&&(await previous.text())===scope+":"+id)return;
+ }
+ await self.registration.showNotification("سما ميل",{
+   body:test?"إشعارات بريدك تعمل على هذا الجهاز.":"وصل بريد جديد. اضغط لفتح الوارد.",
+   icon:"/mail/icon-192.png",lang:"ar",dir:"rtl",tag:test?"sama-test":"sama-inbox",
+   renotify:!test,data:{scope}
+ });
+ if(cache)await cache.put(lastEvent,new Response(scope+":"+id)).catch(()=>{});
+ if(scope!==await binding())return;
+ if(!test&&self.navigator.setAppBadge){
+   const result=unread?self.navigator.setAppBadge(unread):self.navigator.setAppBadge();
+   await result.catch(()=>{});
+ }
+ for(const c of await tabs())c.postMessage(test?{type:"test-shown",scope}:{type:"new-mail",scope,unread});
+}
 self.addEventListener("push",event=>{
- event.waitUntil((async()=>{
-  const data=event.data?.json();
-  if(!data||!["test","new"].includes(data.kind)||!data.scope||data.scope!==await binding())return;
-  const test=data.kind==="test";
-  await self.registration.showNotification("سما ميل",{
-    body:test?"إشعارات بريدك تعمل على هذا الجهاز.":"وصلتك رسالة جديدة. افتح سما ميل لقراءتها.",
-    icon:"/mail/icon-192.png",lang:"ar",dir:"rtl",tag:test?"sama-test":"sama-inbox",
-    renotify:!test,data:{scope:data.scope}
-  });
-  if(!test){
-    if(self.navigator.setAppBadge)await self.navigator.setAppBadge().catch(()=>{});
-    for(const c of await tabs())c.postMessage({type:"new-mail",scope:data.scope});
-  }
- })());
+ pushQueue=pushQueue.catch(()=>{}).then(()=>receive(event));
+ event.waitUntil(pushQueue);
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();

@@ -38,7 +38,7 @@ const boxes={inbox:["الوارد","inbox"],outbox:["الصادر","outgoing"],s
 const labels={inbox:"البريد الوارد",sent:"الرسائل المرسلة",outbox:"البريد الصادر",drafts:"المسودات"};
 const errors={test_wait:"انتظر ٣٠ ثانية قبل اختبار الإشعارات مرة أخرى.",unavailable:"خدمة الإشعارات غير متاحة حاليًا.",push_invalid:"تعذّر ربط الجهاز. افتح الرابط في المتصفح الرئيسي وأعد المحاولة.",subscription_expired:"انتهى اشتراك هذا الجهاز. فعّل الإشعارات مجددًا.",push_failed:"تعذّر إرسال التنبيه التجريبي. أعد المحاولة بعد قليل.",credentials:"تحقق من اسم المستخدم وكلمة المرور.",service:"تعذّر الاتصال بنظام المركز. حاول بعد قليل.",provider:"تعذّر الاتصال بخادم البريد. حاول مجددًا.",blocked:"حدّث الصفحة لفتح جلسة آمنة.",unbound:"هذا الحساب غير مفعّل للبريد.",password:"اختر كلمة مرور جديدة من ١٢ حرفًا على الأقل، بحد أقصى ٧٢ بايت.",different:"تغيّر الحساب المفتوح. سجّل الدخول مجددًا.",offline:"تحقق من اتصال الإنترنت ثم حاول مجددًا.",rate_limit:"وصلت إلى حد المحاولات. حاول بعد ١٥ دقيقة.",large:"الحد الأقصى ٥ مرفقات بإجمالي ٣ ميجابايت.",large_read:"حجم الرسالة كبير. افتحها في تطبيق البريد الأساسي.",folder:"لم يتوفر هذا المجلد لدى مزوّد البريد.",missing:"تغيّرت الرسالة. حدّث القائمة.",address:"أدخل عنوان بريد صحيحًا. افصل العناوين بفاصلة.",invalid:"راجع بيانات الرسالة وحاول مجددًا.",empty:"اكتب موضوعًا أو نصًا للرسالة.",save:"لم نتمكن من حفظ المسودة.",refused:"لم يقبل الخادم الإرسال. تحقّق من العناوين.",uncertain:"لم نتأكد من الإرسال. راجع المرسلة قبل المحاولة مجددًا.",duplicate:"عولج طلب الإرسال مسبقًا. راجع المرسلة أولًا."};
 const demo=new URLSearchParams(location.search).get("preview")==="1";
-let user=null,folder="inbox",filter="",query="",items=[],before=null,count=null,selected=null,version=0,scene="",timer,timeout,install;
+let user=null,folder="inbox",filter="",query="",items=[],before=null,selected=null,version=0,scene="",timer,timeout,install;
 let queue=[],draft=null,lastRead=0,seq=0,returnScroll=0,loadedAt=0;
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+" م.ب":Math.max(1,Math.ceil(n/1024))+" ك.ب";
 const safeError=e=>Object.hasOwn(errors,e.message)?errors[e.message]:"تعذّرت العملية، حاول مرة أخرى.";
@@ -57,7 +57,8 @@ function msg(note,persist=false){
 const button=(cmd,label,sym)=>`<button type="button" class="simple" data-c="${cmd}" aria-label="${label}" title="${label}">${icon(sym,23)}</button>`;
 function page(name,content){
  scene=name;version++;modal.close();modal.replaceChildren();
- mount.innerHTML=(demo?'<div class="trial">معاينة تجريبية · لا تُرسل رسائل حقيقية<a href="/mail">تسجيل الدخول</a></div>':'')+content;
+ mount.innerHTML=(demo?'<div class="trial">معاينة · لا تُرسل رسائل حقيقية<a href="/mail">تسجيل الدخول</a></div>':'')+content;
+ showArrival();
 }
 function popup(title,body){
  modal.innerHTML=`<div class="line"><h2>${title}</h2>${button("close","إغلاق","close")}</div>${body}`;
@@ -65,8 +66,8 @@ function popup(title,body){
 }
 function reset(note=""){
  release();
- document.body.classList.remove("locked");
- clearTimeout(timeout);user=null;queue=[];selected=null;draft=null;folder="inbox";query="";filter="";items=[];before=count=null;seq++;lastRead++;msg("");login(note);
+ cover(false);
+ clearTimeout(timeout);user=null;queue=[];selected=null;draft=null;folder="inbox";query="";filter="";items=[];before=null;seq++;lastRead++;msg("");login(note);
 }
 async function api(action,props={}){
  if(demo)return sample(action,props);
@@ -80,7 +81,7 @@ async function api(action,props={}){
  }catch{throw Error(action==="send"?"uncertain":"offline")}
  if(action!=="login"&&action!=="me"&&prior!==user?.scope)throw Error("different");
  if(!r.ok||!data.ok){
-  if((r.status===401||data.code==="different")&&user) reset("انتهت جلسة البريد. سجّل الدخول مجددًا.");
+  if((r.status===401||["different","unbound"].includes(data.code))&&user&&prior===user.scope) reset("انتهت جلسة البريد. سجّل الدخول مجددًا.");
   throw Error(data.code||"service");
  }
  return data;
@@ -119,101 +120,304 @@ function enter(p){
  home();refresh();checkBell();
  if(!demo&&new URLSearchParams(location.search).get("write")==="1"){history.replaceState(null,"","/mail");write()}
 }
+// Only the active tab holds list summaries. Bound the history and discard it on every identity change.
+const views=new Map(),loading=new Map(),flagging=new Set();
+let pendingNew=false,inboxCount=null,validation=0,receipt=0;
+const viewKey=()=>JSON.stringify([folder,query,filter]);
+const onInbox=()=>folder==="inbox"&&!query&&!filter;
+const digits=n=>Number(n).toLocaleString("ar-EG");
+function rememberList(){
+ if(!loadedAt||folder==="outbox"||!$("threads")||items.length>110)return;
+ const key=viewKey();
+ views.delete(key);
+ views.set(key,{folder,items,before,scroll:$("threads").scrollTop,loadedAt,scope:user.scope});
+ if(views.size>9)views.delete(views.keys().next().value);
+}
+function invalidate(box){
+ for(const [key,saved] of views)if(saved.folder===box)views.delete(key);
+ for(const [key,req] of loading)if(req.folder===box)loading.delete(key);
+ if(folder===box)loadedAt=0;
+}
+function requestList(props){
+ const key=JSON.stringify([user.scope,props]);
+ const active=loading.get(key);
+ if(active)return active.promise;
+ const req={folder:props.folder,promise:api("list",props).finally(()=>{
+  if(loading.get(key)===req)loading.delete(key);
+ })};
+ loading.set(key,req);return req.promise;
+}
+function switchView(box,search="",only="",force=false){
+ if(!Object.hasOwn(boxes,box))return;
+ rememberList();seq++;lastRead++;msg("");
+ folder=box;query=search;filter=only;
+ const saved=views.get(viewKey());
+ const recent=saved?.scope===user.scope&&Date.now()-saved.loadedAt<180000?saved:null;
+ items=recent?.items||[];before=recent?.before||null;loadedAt=recent?.loadedAt||0;
+ home();
+ if(recent){list();$("threads").scrollTop=force?0:recent.scroll}
+ if(force||!recent||Date.now()-loadedAt>20000||onInbox()&&pendingNew)refresh(false,!!recent&&!force);
+}
 function home(){
+ const tabs=Object.entries(boxes).map(([f,[label,sym]])=>`<button class="tab ${folder===f?"active":""}" data-c="folder" data-id="${f}" aria-current="${folder===f?"page":"false"}">
+ <span>${icon(sym,23,1.85)}${f==="inbox"?'<b id="navCount" hidden></b>':""}</span>${label}${f==="outbox"&&queue.length?" ("+queue.length+")":""}</button>`);
  page("list",`<div class="shell">
  <div class="toparea">
- <div class="apptitle">${phoneIcon}سما ميل<span class="grow"></span>${button("refresh","تحديث البريد","reload")}${demo?"":'<button type="button" class="simple bellbtn" id="bell" data-c="bell" aria-label="إشعارات البريد">'+icon("bell",23)+'</button>'}<button data-c="me" class="me" aria-label="حسابي">${icon("user",26,1.95)}</button></div>
- <div class="titlemail"><h1>${labels[folder]}</h1><span id="count" hidden></span><span class="grow"></span>${folder==="outbox"?"":button("filter","تصفية البريد","filter")}</div>
- ${folder==="outbox"?"":`<form class="search" role="search" id="search"><button type="submit" aria-label="بحث">${icon("search",21)}</button><input type="search" name="q" aria-label="بحث في البريد" value="${esc(query)}" maxlength="100" placeholder="بحث في البريد" enterkeyhint="search" autocomplete="off"></form>`}
+ <div class="apptitle">${phoneIcon}<div class="brandtext">سما ميل<bdi dir="ltr">${esc(user.address)}</bdi></div>
+ ${button("refresh","تحديث البريد","reload")}<button type="button" class="simple bellbtn" id="bell" data-c="bell" aria-label="إشعارات البريد">${icon("bell",22)}</button><button data-c="me" class="me" aria-label="حسابي">${icon("user",23,1.85)}</button></div>
+ ${folder==="outbox"?"":`<form class="search" role="search" id="search"><button type="submit" aria-label="بحث">${icon("search",21)}</button><input type="search" name="q" aria-label="بحث في البريد" value="${esc(query)}" maxlength="100" placeholder="ابحث عن رسالة أو مرسل" enterkeyhint="search" autocomplete="off">${button("filter","تصفية البريد","filter")}</form>`}
+ </div>
+ <div class="heading">
+ <div class="titlemail"><h1>${labels[folder]}</h1><span id="count" hidden></span><span class="grow"></span><span id="sync" role="status"></span></div>
  <div id="filters"></div></div>
  <div class="pushhint" id="tips" hidden><button data-c="bell">${icon("bell",19)} فعّل تنبيهات البريد الجديد</button><button data-c="skipTip" aria-label="إخفاء الاقتراح">${icon("close",18)}</button></div>
- <div id="threads" class="threads"></div>
- <button type="button" data-c="write" class="compose">${icon("write",22,1.95)} إنشاء رسالة</button>
- <nav class="tabs" aria-label="مجلدات البريد">${Object.entries(boxes).map(([f,[label,sym]])=>`<button class="tab ${folder===f?"active":""}" data-c="folder" data-id="${f}" aria-current="${folder===f?"page":"false"}"><span>${icon(sym,23,1.9)}</span>${label}${f==="outbox"&&queue.length?" ("+queue.length+")":""}</button>`).join("")}</nav></div>`);
- showBell();
+ <div class="mailbody"><div id="pull" hidden>${icon("reload",19)} <span></span></div>
+ <div id="threads" class="threads" tabindex="0" aria-label="${labels[folder]}"></div></div>
+ <nav class="tabs" aria-label="مجلدات البريد">${tabs.slice(0,2).join("")}
+ <button type="button" data-c="write" aria-label="إنشاء رسالة" class="compose"><span>${icon("write",25,2)}</span>إنشاء</button>
+ ${tabs.slice(2).join("")}</nav></div>`);
+ showBell();showFilters();showStatus();updateCount();pullGesture();
  if($("search")){
-  $("search").onsubmit=e=>{e.preventDefault();const f=e.currentTarget;query=f.elements.q.value.trim();f.elements.q.blur();refresh()};
-  $("search").elements.q.oninput=e=>{if(!e.target.value&&query){query="";refresh()}};
+  $("search").onsubmit=e=>{
+   e.preventDefault();const field=e.currentTarget.elements.q;
+   const q=field.value.trim();field.blur();
+   if(q===query)refresh();else switchView(folder,q,filter);
+  };
+  $("search").elements.q.oninput=e=>{if(!e.target.value&&query)switchView(folder,"",filter)};
  }
 }
-function row(m,i){
- const name=m.name||(folder==="inbox"?"بدون اسم":"بدون مستلم");
- const badge=["teal","blue","purple","amber"][i%4];
- const s=m.subject||"بدون موضوع";
- return `<button class="row ${m.unread?"unread":""}" data-c="open" data-id="${i}">
- <span class="initial ${badge}">${esc(Array.from(name)[0]?.toUpperCase())}</span>
- <span class="info"><span class="sender"><bdi>${esc(name)}</bdi><time>${esc(when(m.time))}</time></span>
- <span class="subject"><bdi>${esc(s)}</bdi>${m.attachment?icon("clip",17,1.8,"clip"):""}${m.starred?icon("star",17,1.8,"star"):""}</span>
- <span class="excerpt" dir="auto">${esc(m.preview||(folder==="inbox"?m.from?.[0]?.address:m.to?.[0]?.address)||"")}</span></span></button>`
+function showFilters(){
+ if(folder==="outbox")return;
+ $("filters").innerHTML=`<div class="quick">${[["","الكل",""],["unread","غير مقروء","mail"],["starred","المميّزة","star"]].map(([f,label,sym])=>`<button class="pill" data-c="quick" data-value="${f}" aria-pressed="${filter===f}">${sym?icon(sym,16):""}${label}</button>`).join("")}
+ ${query||filter?button("clear","إلغاء التصفية والبحث","close"):""}</div>`;
 }
-function empty(text,retry=false){return `<div class="blank">${icon(retry?"reload":boxes[folder][1],43,1.3)}<p>${esc(text)}</p>${retry?'<button data-c="refresh">حاول مجددًا</button>':""}</div>`}
+function updateCount(){
+ if(!$("count"))return;
+ const show=inboxCount>0,n=inboxCount>99?"٩٩+":digits(inboxCount);
+ $("count").hidden=!show||folder!=="inbox";
+ $("count").textContent=n;
+ $("count").setAttribute("aria-label","غير مقروءة "+n);
+ $("navCount").hidden=!show||folder==="inbox";
+ $("navCount").textContent=n;
+}
+function showStatus(state=""){
+ const field=$("sync");if(!field)return;
+ const offline=!navigator.onLine&&!demo;
+ if(offline)state="offline";
+ field.dataset.state=state;
+ if(state==="busy")field.textContent="جارٍ التحديث";
+ else if(state==="offline")field.textContent="غير متصل";
+ else if(state==="retry")field.innerHTML='<button data-c="refresh">إعادة المحاولة</button>';
+ else if(demo)field.textContent=items.length>2?digits(items.length)+" رسائل":"";
+ else if(folder==="outbox")field.textContent=queue.length?digits(queue.length)+" في الصادر":"";
+ else field.textContent=loadedAt?"آخر تحديث "+when(loadedAt):"";
+}
+function initial(name){
+ const clean=name.trim().replace(/^ال(?=.{2})/u,"");
+ const letter=Array.from(clean)[0]?.toUpperCase()||"–";
+ const tone=Array.from(clean).reduce((n,c)=>(n*65599+c.codePointAt(0))>>>0,0)%6;
+ return `<span aria-hidden="true" class="initial tone${tone}">${esc(letter)}</span>`;
+}
+function row(m,i){
+ const address=folder==="inbox"?m.from?.[0]?.address:m.to?.[0]?.address;
+ const name=m.name&&m.name!==address?m.name:address?.split("@")[0]||m.name||(folder==="inbox"?"بدون اسم":"بدون مستلم");
+ const s=m.subject||"بدون موضوع",canStar=folder!=="outbox";
+ return `<article class="row ${m.unread?"unread":""}">
+ <button class="openrow" data-c="open" data-id="${i}">
+ ${initial(name)}
+ <span class="info"><span class="sender"><bdi>${esc(name)}</bdi><time>${esc(when(m.time))}</time></span>
+ <span class="subject"><bdi>${esc(s)}</bdi>${m.attachment?icon("clip",16,1.8,"clip"):""}</span>
+ <span class="excerpt" dir="auto">${esc(m.preview||address||"")}</span></span></button>
+ ${canStar?`<button class="quickstar ${m.starred?"star":""}" data-c="quickstar" data-id="${i}" aria-pressed="${!!m.starred}" aria-label="تمييز رسالة ${esc(name)}">${icon("star",19)}</button>`:""}</article>`;
+}
+function empty(text,retry=false){return `<div class="blank"><span>${icon(retry?"reload":boxes[folder][1],35,1.55)}</span><p>${esc(text)}</p>${retry?'<button data-c="refresh">حاول مجددًا</button>':query||filter?'<button data-c="clear">عرض الكل</button>':""}</div>`}
 function list(){
  const node=$("threads");if(!node)return;
- $("count").hidden=!(count&&folder==="inbox");$("count").textContent=Number(count??0).toLocaleString("ar-EG");
- $("filters").innerHTML=filter||query?`<button class="chip" data-c="clear">${esc([filter==="unread"?"غير المقروءة":filter?"المميزة":"",query].filter(Boolean).join(" · "))}${icon("close",16)}</button>`:"";
+ updateCount();
  if(folder==="outbox"){
    node.innerHTML=queue.length?queue.map((m,i)=>row({name:m.to,subject:m.subject,preview:m.status,time:m.time,attachment:m.files.length},i)).join(""):empty("لا توجد رسائل قيد الإرسال.");return;
  }
  node.innerHTML=items.length?items.map(row).join("")+(before?'<button data-c="more" class="muted">عرض رسائل أقدم</button>':""):empty((query||filter)?"لا توجد رسائل مطابقة.":"لا توجد رسائل في هذا المجلد.");
 }
+function skeleton(n){
+ return '<div class="skeleton" role="status" aria-label="جارٍ التحميل">'+'<div><i></i><span><b></b><b></b><b></b></span></div>'.repeat(n)+'</div>';
+}
 async function refresh(more=false,quiet=false){
- const node=$("threads");if(!node)return;
+ const node=$("threads");if(!node||!user)return;
+ if(folder==="outbox"){list();showStatus();return}
+ if(more&&!before)return;
+ if(!more&&!quiet&&node.getAttribute("aria-busy")==="true")return;
  const id=++seq,ver=version;
- if(folder==="outbox"){list();return}
- const pos=node.scrollTop;
- if(!quiet&&!more){items=[];node.innerHTML='<div class="loading" role="status">جارٍ تحديث البريد…</div>'}
- else if(more)node.querySelector('[data-c=more]')?.setAttribute("disabled","");
+ const keep=!!(more||items.length||loadedAt);
+ const top=mount.querySelector('[data-c="refresh"]');
+ node.setAttribute("aria-busy","true");top.classList.add("spin");showStatus("busy");
+ if(!keep)node.innerHTML=skeleton(5);
+ if(more)node.querySelector('[data-c=more]')?.setAttribute("disabled","");
  try{
-   const r=await api("list",{folder,query,filter,before:more?before:null});
+   const r=await requestList({folder,query,filter,before:more?before:null});
    if(id!==seq||version!==ver)return;
-   items=more?items.concat(r.items):r.items;before=r.before;count=r.unread;loadedAt=Date.now();if(folder==="inbox"&&count!==null)badge(count);
-   list();node.scrollTop=quiet||more?pos:0;
+   if(more&&items.length&&r.items.length&&r.items[0].id.split("-")[0]!==items[0].id.split("-")[0]){
+     invalidate(folder);items=[];before=null;return refresh();
+   }
+   const pos=node.scrollTop;
+   // Preserve older pages and the visible row when the refreshed head overlaps.
+   const anchor=quiet&&pos>0?Array.from(node.querySelectorAll(".row")).findIndex(x=>x.offsetTop+x.offsetHeight>pos):-1;
+   const oldId=items[anchor]?.id;
+   const offset=anchor>=0?pos-node.querySelectorAll(".row")[anchor].offsetTop:0;
+   const overlap=items.findIndex(m=>m.id===r.items.at(-1)?.id);
+   if(more)items=items.concat(r.items);
+   else if(quiet&&overlap>=0&&items.length>overlap+1&&r.before&&items.length>22){
+     items=r.items.concat(items.slice(overlap+1));
+   }else{items=r.items;before=r.before}
+   if(more)before=r.before;
+   loadedAt=Date.now();
+   if(folder==="inbox"&&r.unread!=null){inboxCount=r.unread;badge(inboxCount)}
+   if(onInbox()&&!more&&(!quiet||!pos)){pendingNew=false;showArrival()}
+   list();showStatus();
+   const idx=oldId?items.findIndex(m=>m.id===oldId):-1;
+   node.scrollTop=idx>=0?node.querySelectorAll(".row")[idx].offsetTop+offset:quiet||more?pos:0;
  }catch(e){
    if(ver!==version||id!==seq)return;
-   if(quiet||more){msg(safeError(e));list()}else node.innerHTML=empty(safeError(e),true);
+   showStatus("retry");
+   if(keep){if(!quiet||navigator.onLine)msg(safeError(e));node.querySelector('[data-c=more]')?.removeAttribute("disabled")}
+   else node.innerHTML=empty(safeError(e),true);
+ }finally{
+   if(ver===version&&id===seq){node.setAttribute("aria-busy","false");top.classList.remove("spin")}
  }
 }
+function pullGesture(){
+ const node=$("threads"),indicator=$("pull");
+ if(folder==="outbox")return;
+ let start=null,ready=false;
+ const resetPull=()=>{start=null;ready=false;indicator.hidden=true};
+ node.addEventListener("touchstart",e=>{
+   resetPull();
+   if(node.scrollTop<=0&&e.touches.length===1&&node.getAttribute("aria-busy")!=="true")start=e.touches[0];
+ },{passive:true});
+ node.addEventListener("touchmove",e=>{
+   if(!start)return;
+   const dy=e.touches[0].clientY-start.clientY,dx=Math.abs(e.touches[0].clientX-start.clientX);
+   if(e.touches.length!==1||dy<0||dx>35||node.scrollTop>0)return resetPull();
+   ready=dy>75;indicator.hidden=dy<20;
+   indicator.classList.toggle("ready",ready);
+   indicator.querySelector("span").textContent=ready?"اترك للتحديث":"اسحب للتحديث";
+ },{passive:true});
+ node.addEventListener("touchend",()=>{if(ready)refresh();resetPull()});
+ node.addEventListener("touchcancel",resetPull);
+}
+let readingIndex=-1,readingScroll=0;
 function back(update=false){
- selected=null;draft=null;home();list();$("threads").scrollTop=returnScroll;if(update)refresh(false,true);
+ selected=null;draft=null;lastRead++;
+ if(filter)items=items.filter(m=>m[filter]);
+ home();list();$("threads").scrollTop=returnScroll;
+ if(update||!loadedAt||filter||onInbox()&&pendingNew&&returnScroll===0)refresh(false,true);
 }
 function navigate(){if(!history.state?.detail)history.pushState({detail:true},"",location.href)}
-function leave(update=false){if(history.state?.detail)history.replaceState(null,"",location.href);back(update)}
+function leave(update=false,returnReader=false){
+ if(pendingNew&&scene==="compose")msg("");
+ if(returnReader&&scene==="compose"&&selected){
+   draft=null;renderMessage(selected);$("bodytext").scrollTop=readingScroll;navigate();return;
+ }
+ if(history.state?.detail)history.back();
+ back(update);
+}
 function formatAddress(a=[]){return a.map(t=>t.address).join(", ")}
+function steps(i){
+ return `<div class="steps">
+ <button class="simple" data-c="prev" aria-label="الرسالة السابقة" ${i<=0?"disabled":""}>${icon("right",19)}</button>
+ <span>${digits(i+1)} من ${digits(items.length)}</span>
+ <button class="simple" data-c="next" aria-label="الرسالة التالية" ${i>=items.length-1?"disabled":""}>${icon("right",19)}</button>
+ </div>`;
+}
+function renderMessage(m){
+ const person=m.from[0]?.name||m.from[0]?.address||"بدون اسم";
+ page("read",`<div class="reader">
+ ${head(boxes[folder][0],steps(readingIndex)+button("star","تمييز الرسالة","star")+button("unread","تحديد كغير مقروءة","mail"))}
+ <div class="reading" id="bodytext"><h1 dir="auto">${esc(m.subject||"بدون موضوع")}</h1>
+ <div class="who">${initial(person)}<div><bdi>${esc(person)}</bdi>${person!==m.from[0]?.address?`<bdi dir="ltr">${esc(m.from[0]?.address)}</bdi>`:""}<small>${esc(when(m.time,true))}</small></div></div>
+ <details class="addresses"><summary>تفاصيل الرسالة</summary>
+ ${[["من",m.from],["إلى",m.to],["نسخة",m.cc],["الرد على",m.reply]].filter(([,v])=>v?.length).map(([n,v])=>`<div>${n} <bdi dir="ltr">${esc(formatAddress(v))}</bdi></div>`).join("")}</details>
+ <div class="paper" dir="auto">${esc(m.text||"هذه الرسالة بلا نص قابل للعرض.")}</div>
+ ${m.shortened?"<p>تم اختصار النص لطوله.</p>":""}
+ ${m.files.map(a=>`<button class="file" data-c="download" data-id="${a.index}">${icon("clip",21)}<bdi>${esc(a.name)}</bdi><small>${fmtSize(a.size)}</small>${icon("download",21)}</button>`).join("")}
+ </div><footer>${folder==="drafts"?'<button class="main" data-c="edit">متابعة الكتابة</button>':
+ `<button data-c="reply" class="main">${icon("reply")}رد</button><button data-c="forward" class="sec">${icon("send",21)}إعادة توجيه</button>`}</footer></div>`);
+ starButton(m.starred);
+ const node=$("bodytext");
+ let touch;
+ node.addEventListener("touchstart",e=>{
+   touch=e.touches.length===1&&e.touches[0].clientX>35&&e.touches[0].clientX<innerWidth-35?e.touches[0]:null;
+ },{passive:true});
+ node.addEventListener("touchend",e=>{
+   if(!touch||e.touches.length||window.getSelection()?.toString()||node!==$("bodytext"))return;
+   const t=e.changedTouches[0],dx=t.clientX-touch.clientX,dy=t.clientY-touch.clientY;
+   if(Math.abs(dx)>82&&Math.abs(dy)<40)openRow(readingIndex+(dx>0?1:-1));
+ },{passive:true});
+}
 async function openRow(i){
- returnScroll=$("threads").scrollTop;
+ if(scene==="list")returnScroll=$("threads").scrollTop;
  if(folder==="outbox"){
    const q=queue[i];if(!q||q.busy)return msg("جارٍ إرسال الرسالة.");
    popup("رسالة في الصادر",`<p>${esc(q.status)}</p><button class="choice" data-c="editFailed" data-id="${i}">مراجعة الرسالة</button><button class="choice danger" data-c="remove" data-id="${i}">إزالة من الصادر</button>`);return;
  }
  const item=items[i];if(!item)return;
- const id=++lastRead,ver=version;msg("جارٍ فتح الرسالة…",true);
+ const id=++lastRead;
+ selected=null;readingIndex=i;msg("");navigate();
+ page("opening",`<div class="reader">${head(boxes[folder][0],steps(i))}<div class="reading"><h1 dir="auto">${esc(item.subject||"بدون موضوع")}</h1><div id="wait">${skeleton(2)}</div></div></div>`);
+ const ver=version;
  try{
    const {message:m}=await api("read",{folder,id:item.id});
-   if(id!==lastRead||version!==ver){msg("");return;}
-   msg("");
-   const old=items.find(t=>t.id===item.id);
-   if(old){if(old.unread&&folder==="inbox"&&count){count--;badge(count)} Object.assign(old,{unread:m.unread,preview:m.text.slice(0,130)});}
-   selected=m;navigate();
-   page("read",`<div class="reader">${head(boxes[folder][0],button("star","تمييز الرسالة","star")+button("unread","تحديد كغير مقروءة","mail"))}
-   <div class="reading"><h1 dir="auto">${esc(m.subject||"بدون موضوع")}</h1>
-   <div class="who"><span class="initial teal">${esc(Array.from(m.name||"س")[0])}</span>
-   <div><b>${esc(m.from[0]?.name||m.from[0]?.address)}</b><small>${esc(when(m.time,true))}</small></div></div>
-   <div class="addresses">${[["من",m.from],["إلى",m.to],["نسخة",m.cc],["الرد على",m.reply]].filter(([,v])=>v?.length).map(([n,v])=>`<div>${n} <bdi dir="ltr">${esc(formatAddress(v))}</bdi></div>`).join("")}</div>
-   <div class="paper" dir="auto">${esc(m.text||"هذه الرسالة بلا نص قابل للعرض.")}</div>
-   ${m.shortened?"<p>تم اختصار النص لطوله.</p>":""}
-   ${m.files.map(a=>`<button class="file" data-c="download" data-id="${a.index}">${icon("clip",21)}<bdi>${esc(a.name)}</bdi><small>${fmtSize(a.size)}</small>${icon("download",21)}</button>`).join("")}
-   </div><footer>${folder==="drafts"?'<button class="main" data-c="edit">متابعة الكتابة</button>':
-   `<button data-c="reply" class="main">${icon("reply")}رد</button><button data-c="forward" class="sec">${icon("send",21)}إعادة توجيه</button>`}</footer></div>`);
-   mount.querySelector('[data-c="star"]').classList.toggle("star",m.starred);
- }catch(e){msg(version===ver?safeError(e):"")}
+   if(id!==lastRead||version!==ver)return;
+   if(item.unread&&folder==="inbox"&&inboxCount>0){inboxCount--;badge(inboxCount)}
+   for(const [key,saved] of views)if(saved.folder===folder)views.delete(key);
+   item.unread=m.unread;
+   if(flagging.has(folder+":"+m.id))m.starred=item.starred;
+   else item.starred=m.starred;
+   selected=m;renderMessage(m);
+ }catch(e){
+   if(version===ver&&id===lastRead)$("wait").innerHTML=`<div class="blank"><p>${esc(safeError(e))}</p><button data-c="retryRead">إعادة المحاولة</button></div>`;
+ }
 }
-async function flag(kind){
- const m=selected;if(!m)return;const ver=version,value=!m[kind];
- await api("flag",{folder,id:m.id,kind,value});
- if(ver!==version)return;
- m[kind]=value;const row=items.find(x=>x.id===m.id);if(row)row[kind]=value;
- if(kind==="unread"){leave(true);return}
- mount.querySelector('[data-c="star"]').classList.toggle("star",value);
+function starButton(value){
+ const el=mount.querySelector('[data-c="star"]');
+ if(el){el.classList.toggle("star",!!value);el.setAttribute("aria-pressed",!!value)}
+}
+async function flag(kind,index=readingIndex){
+ const m=items[index];if(!m)return;
+ const box=folder,scope=user.scope,key=box+":"+m.id;
+ if(flagging.has(key))return;
+ const value=!m[kind];
+ const apply=v=>{
+   m[kind]=v;
+   if(folder!==box)return;
+   const idx=items.findIndex(x=>x.id===m.id);
+   if(idx!==-1)items[idx][kind]=v;
+   if(selected?.id===m.id){selected[kind]=v;if(kind==="starred")starButton(v)}
+   const btn=$("threads")?.querySelector('[data-c="quickstar"][data-id="'+idx+'"]');
+   if(btn){btn.classList.toggle("star",v);btn.setAttribute("aria-pressed",v)}
+ };
+ flagging.add(key);
+ const ver=version;
+ if(kind==="starred")apply(value);
+ try{
+   await api("flag",{folder:box,id:m.id,kind,value});
+   if(scope!==user?.scope)return;
+   const priorLoad=loadedAt;
+   invalidate(box);
+   if(kind==="unread"){
+    m.unread=true;if(box==="inbox"&&inboxCount!==null){inboxCount++;badge(inboxCount)}
+    if(ver===version)leave(true);else if(scene==="list"&&folder===box)refresh(false,true);
+   }else{
+    apply(value);
+    if(folder===box)loadedAt=priorLoad;
+    if(scene==="list"&&folder===box&&filter==="starred"&&!value){
+      items=items.filter(t=>t.id!==m.id);list();if(!items.length&&before)refresh();
+    }
+   }
+ }catch(e){
+   if(scope===user?.scope&&kind==="starred")apply(!value);
+   throw e;
+ }finally{if(scope===user?.scope)flagging.delete(key)}
 }
 async function retrieve(m,index){
  const ver=version;const f=await api("file",{folder:m.folder,id:m.id,index});
@@ -234,7 +438,8 @@ function readFile(file){return new Promise((resolve,reject)=>{
 function sizeOK(files){if(files.length>5||files.reduce((n,f)=>n+f.size,0)>3145728)throw Error("large")}
 async function write(mode="new",failed=null){
  const m=selected,edit=mode==="edit",answer=mode==="reply",forward=mode==="forward";
- if(mode==="new")returnScroll=$("threads")?.scrollTop||0;
+ if(scene==="list")returnScroll=$("threads")?.scrollTop||0;
+ if(scene==="read")readingScroll=$("bodytext").scrollTop;
  const d=failed?{...failed,files:[...failed.files]}:{to:"",cc:"",subject:"",text:"",files:[]};
  if(edit||forward||answer){
    d.to=edit?formatAddress(m.to):answer?formatAddress(folder==="sent"?m.to:m.reply?.length?m.reply:m.from):"";
@@ -271,7 +476,12 @@ async function write(mode="new",failed=null){
  $("letter").onsubmit=e=>{e.preventDefault();submit(false)};
 }
 function finished(){
- if(scene==="list"){if(folder==="outbox")home();const b=mount.querySelector('[data-id="outbox"]');if(b&&b.lastChild?.nodeType===3)b.lastChild.nodeValue=boxes.outbox[0]+(queue.length?" ("+queue.length+")":"");list();if(folder==="sent"||folder==="drafts")refresh(false,true)}
+ invalidate("sent");invalidate("drafts");
+ if(scene!=="list")return;
+ const b=mount.querySelector('[data-id="outbox"]');
+ if(b&&b.lastChild?.nodeType===3)b.lastChild.nodeValue=boxes.outbox[0]+(queue.length?" ("+queue.length+")":"");
+ if(folder==="outbox"){list();showStatus()}
+ else if(folder==="sent"||folder==="drafts")refresh(false,true);
 }
 async function submit(save){
  const d=draft;if(!d||d.busy||d.loading)return;
@@ -284,7 +494,7 @@ async function submit(save){
  d.busy=true;const scope=user.scope;
  const payload={to:d.to,cc:d.cc,subject:d.subject,text:d.text,files:d.files,draftId:d.draftId,inReplyTo:d.inReplyTo,key:crypto.randomUUID()};
  if(save){
-   try{msg("جارٍ حفظ المسودة…");await api("save",payload);if(draft!==d)return;leave(true);msg("تم حفظ المسودة.")}
+   try{msg("جارٍ حفظ المسودة…");await api("save",payload);if(draft!==d)return;invalidate("drafts");leave(folder==="drafts");msg("تم حفظ المسودة.")}
    catch(e){if(draft===d)msg(safeError(e))}finally{d.busy=false}return;
  }
  d.time=Date.now();d.status="قيد الإرسال";queue.unshift(d);leave();msg("جارٍ الإرسال…");
@@ -301,11 +511,12 @@ function wantBack(){
    popup("مغادرة الرسالة",'<button class="choice" data-c="save">حفظ في المسودات</button><button class="choice danger" data-c="discard">تجاهل التعديلات</button><button class="choice" data-c="close">متابعة الكتابة</button>');return;
   }
  }
- leave();
+ leave(false,true);
 }
 function account(){
  popup("حسابي",`<div class="identity"><b>${esc(user.display)}</b><bdi dir="ltr">${esc(user.address)}</bdi></div>
  ${demo?"":'<button class="choice" data-c="bell">'+icon("bell")+'إشعارات البريد<span class="grow"></span><small>'+(bellOn?"مفعّلة":"الإعدادات")+'</small></button>'}
+ <div class="appearance" role="group" aria-label="المظهر">${[["auto","الجهاز"],["light","نهاري"],["dark","ليلي"]].map(([p,n])=>`<button data-c="theme" data-theme="${p}" aria-pressed="${document.documentElement.dataset.appearance===p}">${n}</button>`).join("")}</div>
  <button class="choice" data-c="shareInstall">${icon("share")} مشاركة رابط التثبيت</button>
  <button class="choice" data-c="install">${icon("phone")} إضافة إلى الشاشة الرئيسية</button>
  <button class="choice danger" data-c="logout">${icon("sign")}${demo?"إنهاء المعاينة":"تسجيل الخروج"}</button>`);
@@ -317,15 +528,19 @@ async function installApp(){
 }
 function choose(f){
  if(!Object.hasOwn(boxes,f))return;
- folder=f;query=filter="";items=[];count=before=null;lastRead++;msg("");home();refresh();
+ if(folder===f&&!filter&&!query){
+   if($("threads").scrollTop>0){$("threads").scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});return}
+   refresh();return;
+ }
+ switchView(f);
 }
 async function logout(){
  if(demo)return location.replace("/mail");
  if(queue.length&&!confirm("هناك رسائل في الصادر. عند الخروج ستفقد نسخها على هذا الجهاز. هل تريد الخروج؟"))return;
- const old=user?.scope;modal.close();document.body.classList.add("locked");
+ const old=user?.scope;validation++;modal.close();cover(true);
  try{await api("logout");sharedTabs?.postMessage({type:"out",scope:old});await forgetDevice(old,true).catch(()=>{});reset("تم تسجيل الخروج.")}
  catch{if(old===user?.scope){reset("تعذّر تأكيد الخروج. أعد الاتصال وسجّل الخروج.");mount.innerHTML='<div class="startup"><h2>لم يكتمل تسجيل الخروج</h2><button class="main" data-c="retryLogout">إعادة المحاولة</button></div>';user={scope:old};scene="retryLogout"}}
- finally{document.body.classList.remove("locked")}
+ finally{cover(false)}
 }
 document.addEventListener("click",async event=>{
  const el=event.target.closest("button[data-c]");if(!el||el.disabled)return;
@@ -343,8 +558,19 @@ document.addEventListener("click",async event=>{
   case "install":await installApp();break;
   case "folder":choose(el.dataset.id);break;
   case "filter":popup("عرض الرسائل",["","unread","starred"].map((name,k)=>`<button class="choice" data-c="pick" data-id="${name}">${["كل الرسائل","غير المقروءة","المميزة بنجمة"][k]}${filter===name?icon("check"):""}</button>`).join(""));break;
-  case "pick":filter=el.dataset.id;modal.close();refresh();break;
-  case "clear":filter=query="";home();refresh();break;
+  case "pick":modal.close();switchView(folder,query,el.dataset.id);break;
+  case "quick":if(filter!==el.dataset.value)switchView(folder,query,el.dataset.value);break;
+  case "clear":switchView(folder);break;
+  case "arrival":notice();break;
+  case "recheck":await recheck();break;
+  case "next":case "prev":await openRow(readingIndex+(cmd==="next"?1:-1));break;
+  case "retryRead":await openRow(readingIndex);break;
+  case "quickstar":await flag("starred",i);break;
+  case "theme":{
+   const pref=el.dataset.theme;
+   try{localStorage.setItem("sama-mail-theme",pref)}catch{/* Session appearance only. */}
+   setTheme(pref);account();break;
+  }
   case "refresh":refresh();break;
   case "more":refresh(true);break;
   case "open":await openRow(i);break;
@@ -353,7 +579,7 @@ document.addEventListener("click",async event=>{
   case "unread":case "star":el.disabled=true;await flag(cmd==="star"?"starred":"unread");break;
   case "download":el.disabled=true;await download(i);break;
   case "save":modal.close();await submit(true);break;
-  case "discard":leave();break;
+  case "discard":leave(false,true);break;
   case "attach":$("pick").click();break;
   case "detach":if(!draft.busy){draft.files.splice(i,1);attachUI()}break;
   case "cc":$("cc").hidden=false;$("letter").elements.cc.focus();break;
@@ -367,20 +593,79 @@ document.addEventListener("click",async event=>{
  }catch(e){msg(safeError(e))}
  finally{if(cmd!=="more")el.disabled=false}
 });
-window.addEventListener("popstate",()=>{if(scene==="compose"||scene==="read"){wantBack();if(scene==="compose")navigate()}});
+window.addEventListener("popstate",()=>{if(scene==="compose"||scene==="read"||scene==="opening"){wantBack();if(scene==="compose")navigate()}});
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();install=event});
-window.addEventListener("pagehide",()=>{document.body.classList.add("locked")});
-window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();else document.body.classList.remove("locked")});
+function showArrival(){
+ const banner=$("arrival");
+ banner.hidden=!pendingNew||!user||scene==="compose"||scene==="change";
+}
+function notice(){
+ if(scene==="list")switchView("inbox","","",true);
+ else if(scene==="read"||scene==="opening"){
+   if(history.state?.detail)history.back();
+   selected=null;lastRead++;switchView("inbox","","",true);
+ }
+}
+function cover(on,failed=false){
+ if(failed&&modal.open)modal.close();
+ document.body.classList.toggle("locked",on);
+ $("guard").hidden=!on;
+ $("retry").hidden=!failed;
+ $("guardText").textContent=failed?"أعد الاتصال لتأكيد جلستك. ستبقى الصفحة مفتوحة.":"جارٍ تأكيد الجلسة…";
+}
+async function recheck(){
+ if(!user||demo||scene==="retryLogout")return;
+ const run=++validation,scope=user.scope;
+ cover(true);
+ try{
+   const r=await api("me");
+   if(scope!==user?.scope||validation!==run||document.hidden)return;
+   if(r.profile.scope!==scope||r.profile.mustChange!==user.mustChange){
+     reset("تغيّرت جلسة البريد. سجّل الدخول مجددًا.");return;
+   }
+   cover(false);
+   if(user.mustChange)return;
+   if(scene==="list"&&!$("threads").scrollTop&&(pendingNew&&onInbox()||Date.now()-loadedAt>30000))refresh(false,true);
+   if(!bellBusy)checkBell();
+ }catch(e){
+   if(scope===user?.scope&&validation===run&&!document.hidden){
+     if(["credentials","unbound","different"].includes(e.message))reset("سجّل الدخول مجددًا.");
+     else cover(true,true);
+   }
+ }
+}
+window.addEventListener("pagehide",()=>{validation++;cover(true)});
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 window.addEventListener("beforeunload",e=>{if((scene==="compose"||queue.length)&&!demo){e.preventDefault();e.returnValue=""}});
-document.addEventListener("visibilitychange",async()=>{
- if(!user||demo||scene==="retryLogout"){if(!document.hidden)document.body.classList.remove("locked");return;}
- if(document.hidden){document.body.classList.add("locked");return}
- const old=user.scope;
- try{const r=await api("me");if(user?.scope!==old)return;if(r.profile.scope!==old)reset("تغيّر الحساب. سجّل الدخول مجددًا.");else{if(scene==="list"&&Date.now()-loadedAt>30000)refresh(false,true);if(!bellBusy&&bellOn)checkBell()}}
- catch{if(user?.scope===old)reset("تعذّر تأكيد الجلسة. سجّل الدخول مجددًا.")}
- finally{if(!document.hidden)document.body.classList.remove("locked")}
+document.addEventListener("visibilitychange",()=>{
+ if(!user||demo||scene==="retryLogout")return;
+ if(document.hidden){validation++;cover(true)}
+ else recheck();
 });
-setInterval(()=>{if(!demo&&user&&!document.hidden&&scene==="list"&&!query&&!filter&&folder==="inbox"&&$("threads")?.scrollTop===0&&Date.now()-loadedAt>=90000)refresh(false,true)},90000);
+window.addEventListener("online",()=>{
+ if(!user||demo)return;
+ if(document.body.classList.contains("locked")&&!document.hidden)recheck();
+ else if(scene==="list")refresh(false,true);
+});
+window.addEventListener("offline",()=>{if(scene==="list")showStatus()});
+setInterval(()=>{
+ if(!demo&&user&&!document.hidden&&!document.body.classList.contains("locked")&&navigator.onLine&&scene==="list"&&onInbox()&&$("threads")?.scrollTop===0&&Date.now()-loadedAt>=90000)refresh(false,true);
+},90000);
+document.addEventListener("keydown",e=>{
+ if(modal.open||!user||document.body.classList.contains("locked")||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.matches("input,textarea"))return;
+ if(e.key==="Escape"&&["read","opening","compose"].includes(scene))wantBack();
+ else if(scene==="read"&&["ArrowLeft","ArrowRight"].includes(e.key))openRow(readingIndex+(e.key==="ArrowLeft"?1:-1));
+ else if(scene==="list"&&e.key==="/"&&$("search")){e.preventDefault();$("search").elements.q.focus()}
+});
+function setTheme(preference){
+ const dark=preference==="dark"||preference==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches;
+ document.documentElement.dataset.appearance=preference;
+ document.documentElement.classList.toggle("night",dark);
+}
+try{setTheme(localStorage.getItem("sama-mail-theme")||"auto")}catch{setTheme("auto")}
+matchMedia("(prefers-color-scheme:dark)").addEventListener?.("change",()=>{
+ if(document.documentElement.dataset.appearance==="auto")setTheme("auto");
+});
 const samples=[
  ["إدارة المركز","اجتماع الفريق","نلتقي غدًا في قاعة الاجتماعات.",0,"inbox"],
  ["الموارد البشرية","جدول المناوبات","مرفق جدول الأسبوع القادم للمراجعة.",1,"inbox"],
@@ -423,12 +708,13 @@ function badge(n){
  else if(n===0&&navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
 }
 async function forgetDevice(scope,unsubscribe=false){
- if(!scope||demo||!alertsAvailable())return;
+ if(!scope||demo||!("caches" in window))return;
  const cached=await binding().catch(()=>null);
  if(!cached||cached.scope!==scope)return;
  const cache=await caches.open(pushCache);
- await cache.delete(pushSlot);
+ await cache.delete(pushSlot);await cache.delete(pushSlot+"-event");
  if(navigator.clearAppBadge)await navigator.clearAppBadge().catch(()=>{});
+ if(!("serviceWorker" in navigator))return;
  const reg=await navigator.serviceWorker.getRegistration("/mail");
  if(!reg)return;
  if(reg.getNotifications)for(const n of await reg.getNotifications())if(n.data?.scope===scope)n.close();
@@ -449,7 +735,7 @@ async function checkBell(){
   if(prev&&prev.scope!==scope){await forgetDevice(prev.scope,true);if(!current(scope)||run!==watchId)return}
   if(Notification.permission!=="granted"){
    if(prev?.scope===scope){await api("pushDisable");await forgetDevice(scope,true)}
-   if(current(scope)){bellOn=false;showBell()}return;
+   if(current(scope)&&run===watchId){bellOn=false;showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel()}return;
   }
   const reg=await sw(),sub=await reg.pushManager.getSubscription();
   if(!current(scope)||run!==watchId)return;
@@ -458,23 +744,25 @@ async function checkBell(){
   bellOn=!!enabled;
   if(bellOn){
    await (await caches.open(pushCache)).put(pushSlot,Response.json({scope,expires:user.expires}));
-   if(count!==null)badge(count);
+   if(inboxCount!==null)badge(inboxCount);
   }else if(prev?.scope===scope)await forgetDevice(scope);
-  showBell();
+  showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel();
  }catch{/* Leave mail usable if a platform service is unavailable. */}
 }
 function bellPanel(note=""){
- if(!user||demo)return;
+ if(!user)return;
+ if(demo){popup("إشعارات البريد",'<div class="bellart">'+icon("bell",31)+'</div><p>بعد تسجيل الدخول، اضغط على الجرس لتفعيل التنبيهات على جهازك واختبار وصولها. تظهر إشعارات البريد من دون اسم المرسل أو محتوى الرسالة.</p><a class="how" href="/mail">تسجيل الدخول</a>');return}
  const needsHome=iosPhone()&&!appMode();
  const unavailable=!alertsAvailable()||!user.pushKey;
  const declined=alertsAvailable()&&Notification.permission==="denied";
+ const blocked=iosPhone()?"من إعدادات الآيفون افتح «الإشعارات»، ثم «سما ميل»، وفعّل «السماح بالإشعارات».":"من إعدادات الموقع في المتصفح اسمح بالإشعارات. تأكّد أيضًا من تفعيل إشعارات المتصفح في إعدادات الجهاز.";
  const wrap=(text,button="")=>'<p>'+text+'</p>'+button;
  const action=(label,cmd)=>'<button class="main wide" data-c="'+cmd+'" '+(bellBusy?"disabled":"")+'>'+label+'</button>';
  let body;
  if(needsHome)body=wrap("أضف سما ميل إلى الشاشة الرئيسية في سفاري، ثم افتحه من أيقونته وفعّل الإشعارات.",'<a class="how" href="/mail/install">عرض خطوات التثبيت</a>');
  else if(unavailable)body=wrap("الإشعارات غير متاحة في هذه النافذة. جرّب أحدث إصدار من متصفح جهازك وافتح سما ميل من الشاشة الرئيسية.");
- else if(declined)body=wrap("إذن الإشعارات مغلق. اسمح بإشعارات سما ميل من إعدادات الجهاز أو أذونات الموقع، ثم عد إلى التطبيق واضغط على الجرس.");
- else if(bellOn)body=wrap("التنبيهات مفعّلة على هذا الجهاز. يظهر تنبيه عام عند وصول بريد جديد، دون اسم المرسل أو محتوى الرسالة.",action("اختبار الإشعارات","pushTest")+'<button class="muted danger" data-c="pushDisable" '+(bellBusy?"disabled":"")+'>إيقاف الإشعارات على هذا الجهاز</button>');
+ else if(declined)body=wrap(blocked+" عد إلى الجرس بعد السماح.");
+ else if(bellOn)body=wrap("التنبيهات مفعّلة على هذا الجهاز. يظهر تنبيه عام عند وصول بريد جديد، من دون اسم المرسل أو نص الرسالة.",action("اختبار الإشعارات","pushTest")+'<button class="muted danger" data-c="pushDisable" '+(bellBusy?"disabled":"")+'>إيقاف الإشعارات على هذا الجهاز</button>');
  else body=wrap("يصلك تنبيه عام عند وصول بريد جديد حتى لو كان التطبيق مغلقًا. لن يظهر اسم المرسل أو نص الرسالة على شاشة القفل.",action("تفعيل الإشعارات","pushEnable"));
  const until=new Date(user.expires).toLocaleString("ar-EG",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});
  popup("إشعارات البريد",'<div class="bellart '+(bellOn?"live":"")+'">'+icon("bell",31)+'</div>'+body+'<div class="feedback" role="status">'+esc(note)+'</div><small>ترتبط الإشعارات بجلسة هذا الجهاز وتتوقف عند الخروج أو انتهاء الجلسة في '+esc(until)+'.</small>');
@@ -504,7 +792,7 @@ async function pushAction(action){
     try{await api("pushEnable",{subscription:sub.toJSON()})}
     catch(e){await forgetDevice(scope,true).catch(()=>{});throw e}
     if(!current(scope))return;
-    bellOn=true;alertHidden=true;if(count!==null)badge(count);
+    bellOn=true;alertHidden=true;if(inboxCount!==null)badge(inboxCount);
     note="تم تفعيل التنبيهات. جرّب إرسال إشعار إلى جهازك.";
   }else if(action==="pushDisable"){
     bellPanel("جارٍ إيقاف التنبيهات…");
@@ -516,8 +804,9 @@ async function pushAction(action){
     const sub=await(await sw()).pushManager.getSubscription();
     if(!sub)throw Error("subscription_expired");
     bellPanel("جارٍ إرسال إشعار الاختبار…");
+    const started=Date.now();
     await api("pushTest",{endpoint:sub.endpoint});
-    note="أُرسل إشعار الاختبار. إذا لم يظهر، راجع إعدادات الإشعارات ووضع التركيز.";
+    note=receipt>=started?"أكّد جهازك استلام إشعار الاختبار.":"أُرسل إشعار الاختبار. بانتظار تأكيد الجهاز. إذا لم يظهر، راجع الأذونات ووضع التركيز.";
   }
   sharedTabs?.postMessage({type:"bell",scope});
  }catch(e){
@@ -534,14 +823,29 @@ if(sharedTabs)sharedTabs.onmessage=e=>{
  if(e.data?.type==="bell"&&current(e.data.scope))checkBell();
 };
 if(!demo&&"serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{
- if(!current(e.data?.scope)||user.mustChange)return;
- if(scene!=="list"){msg("وصل بريد جديد. افتح الوارد عند الانتهاء.");return}
- if(e.data.type==="open-inbox")choose("inbox");
- else if(e.data.type==="new-mail"&&folder==="inbox"&&!query&&!filter)refresh(false,true);
- else if(e.data.type==="new-mail")msg("وصل بريد جديد.");
+ const data=e.data;
+ if(!current(data?.scope)||user.mustChange)return;
+ if(data.type==="test-shown"){
+   receipt=Date.now();
+   const note="أكّد جهازك استلام إشعار الاختبار.";
+   if(modal.open&&modal.querySelector(".bellart"))bellPanel(note);else msg(note);
+   return;
+ }
+ if(!["open-inbox","new-mail"].includes(data.type))return;
+ pendingNew=true;invalidate("inbox");
+ if(data.unread>0){inboxCount=data.unread;updateCount()}
+ showArrival();
+ if(scene!=="list"){
+   if(scene==="compose")msg("وصل بريد جديد. أكمل رسالتك ثم افتح الوارد.");
+   return;
+ }
+ if(data.type==="open-inbox"){notice();return}
+ if(onInbox()&&!document.hidden&&$("threads").scrollTop===0&&!document.body.classList.contains("locked"))refresh(false,true);
 });
 function release(){
  const scope=user?.scope;
+ validation++;views.clear();loading.clear();flagging.clear();
+ loadedAt=returnScroll=readingScroll=receipt=0;pendingNew=false;inboxCount=null;
  bellOn=false;alertHidden=false;watchId++;
  if(scope&&!demo)forgetDevice(scope).catch(()=>{});
 }
