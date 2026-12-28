@@ -549,7 +549,7 @@ function shareInstall(){
  const url=location.origin+"/mail/install";
  if(navigator.share)return navigator.share({title:"سما ميل",text:"ثبّت سما ميل لفتح بريدك في مركز سما سكان.",url}).catch(e=>{if(e.name!=="AbortError")msg("افتح صفحة التثبيت لمشاركة الرابط.")});
  if(navigator.clipboard)return navigator.clipboard.writeText(url).then(()=>{modal.close();msg("تم نسخ رابط التثبيت")}).catch(()=>msg("افتح صفحة التثبيت لمشاركة الرابط."));
- location.assign("/mail/install");
+ popup("رابط تثبيت سما ميل",'<p>اضغط مطوّلًا على الرابط لنسخه ومشاركته مع الفريق.</p><a dir="ltr" class="how" href="/mail/install">'+esc(url)+'</a>');
 }
 
 async function boot(){
