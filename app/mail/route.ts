@@ -2,19 +2,23 @@ const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>سما ميل | بريد سما سكان</title>
-<meta name="theme-color" content="#dcf8f6">
+<meta name="theme-color" content="#07374c">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="سما ميل">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="/mail/icon-96.png"><link rel="apple-touch-icon" href="/mail/icon-192.png">
 <link rel="manifest" href="/mail/app.webmanifest">
-<link rel="stylesheet" href="/mail/style.css?v=2">
-<script defer src="/mail/client.js?v=2"></script>
+<link rel="preload" href="/mail/SansArabic-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/mail/KufiArabic-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/mail/style.css?v=3">
+<script defer src="/mail/client.js?v=3"></script>
 </head><body>
 <div id="app"><div class="startup"><img src="/mail/icon-192.png" width="104" height="104" alt=""><h1>سما ميل</h1><noscript>فعّل جافاسكربت لفتح بريدك.</noscript></div></div>
 <div role="status" aria-live="polite" id="toast" hidden></div>
+<button id="arrival" type="button" data-c="arrival" hidden>بريد جديد · افتح الوارد</button>
 <dialog id="modal"></dialog>
+<div id="guard" hidden><img src="/mail/icon-192.png" width="64" height="64" alt=""><p role="status" id="guardText"></p><button class="main" id="retry" data-c="recheck" hidden>إعادة المحاولة</button></div>
 </body></html>`;
 
 export function GET() {

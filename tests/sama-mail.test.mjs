@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle } from '../lib/sama-mail/gateway.mjs';
-import { compose,mailbox } from '../lib/sama-mail/provider.mjs';
+import { compose,mailbox,listPage } from '../lib/sama-mail/provider.mjs';
 import { gateway } from '../backend/samascan-mail/index.mjs';
 const endpoint="https://example.org/mail/api";
 const profile={ok:true,address:'one@example.org',display:'First',expires:Date.now()+3600000,ticket:'b'.repeat(64),mustChange:false};
@@ -42,4 +42,29 @@ test('fixed sender, safe attachments, client can select only known mailboxes', a
 test('gateway rejects unauthenticated direct calls',async()=>{
  const worker=gateway({},()=>assert.fail('should not call the database'));
  assert.equal((await worker(request({op:"login"}))).status,403);
+});
+
+test("first IMAP page is bounded, with UID cursor, search, and a deleted-message fallback",async()=>{
+ const b={folder:"inbox"},calls=[];
+ const make=uid=>({uid,flags:new Set()});
+ const recent=Array.from({length:23},(_,i)=>make(200+i*2));
+ const c={mailbox:{exists:100000},status:async()=>({unseen:5}),
+   fetchAll:async(range,props,opts)=>{
+    calls.push(range);assert.equal(props.uid,true);
+    return opts?.uid?range.split(",").map(n=>make(Number(n))):recent.slice()
+   },
+   search:async query=>{calls.push(query);return [1,2,3]}
+ };
+ const r=await listPage(c,b,"INBOX",19);
+ assert.deepEqual(calls,["99978:100000"]);assert.equal(r.items.length,22);assert.equal(r.unread,5);
+ assert.equal(r.items[0].id,"19-244");assert.equal(r.before,202);
+ const older=await listPage(c,{...b,before:3},"INBOX",19);
+ assert.equal(calls[1].uid,"1:2");assert.deepEqual(older.items.map(m=>m.id),["19-2","19-1"]);
+ assert.equal(older.before,null);
+ recent[10].flags.add("\\Deleted");
+ await listPage(c,b,"INBOX",19);assert.deepEqual(calls.at(-2),{deleted:false});
+ await listPage(c,{...b,filter:"starred"},"INBOX",19);assert.equal(calls.at(-2).flagged,true);
+ await listPage(c,{...b,filter:"unread",query:"agenda"},"INBOX",19);assert.equal(calls.at(-2).seen,false);assert.equal(calls.at(-2).or[0].subject,"agenda");
+ c.mailbox.exists=0;
+ assert.deepEqual((await listPage(c,b,"INBOX",19)).items,[]);
 });
