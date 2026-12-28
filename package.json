@@ -15,7 +15,8 @@
     "test:release": "node --test tests/release-flow.test.mjs",
     "test:browser": "node --test --test-concurrency=1 tests/release-browser.test.mjs tests/crm-workspace-refresh.test.mjs tests/live-comms-browser.test.mjs",
     "test:crm-refresh": "node --test tests/crm-workspace-refresh.test.mjs",
-    "test:crm": "node --test tests/attribution.test.mjs tests/contact-conversion-purpose.test.mjs tests/contact-event-delivery.test.mjs tests/contact-events-gateway.test.mjs tests/crm-postgres.test.mjs tests/crm-gateway.test.mjs tests/dashboard-session.test.mjs tests/booking-gateway.test.mjs tests/followup-time.test.mjs tests/outcome-export.test.mjs tests/gbp-daily-import.test.mjs tests/gbp-google-sync.test.mjs tests/live-comms-gateway.test.mjs"
+    "test:crm": "node --test tests/sama-mail-db.test.mjs tests/sama-mail.test.mjs tests/attribution.test.mjs tests/contact-conversion-purpose.test.mjs tests/contact-event-delivery.test.mjs tests/contact-events-gateway.test.mjs tests/crm-postgres.test.mjs tests/crm-gateway.test.mjs tests/dashboard-session.test.mjs tests/booking-gateway.test.mjs tests/followup-time.test.mjs tests/outcome-export.test.mjs tests/gbp-daily-import.test.mjs tests/gbp-google-sync.test.mjs tests/live-comms-gateway.test.mjs",
+    "postbuild": "node scripts/mail-readiness.mjs"
   },
   "dependencies": {
     "@libsql/client": "0.17.0",
@@ -23,9 +24,12 @@
     "@vercel/blob": "2.3.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "imapflow": "2.15.2",
     "lucide-react": "1.31.0",
     "next": "16.4.6",
     "next-themes": "0.4.6",
+    "nodemailer": "11.4.1",
+    "postal-mime": "4.3.1",
     "radix-ui": "1.6.7",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -49,4 +53,3 @@
     "typescript": "5.9.3"
   }
 }
-

@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handle } from '../lib/sama-mail/gateway.mjs';
+import { compose,mailbox } from '../lib/sama-mail/provider.mjs';
+import { gateway } from '../backend/samascan-mail/index.mjs';
+const endpoint="https://example.org/mail/api";
+const profile={ok:true,address:'one@example.org',display:'First',expires:Date.now()+3600000,ticket:'b'.repeat(64),mustChange:false};
+const config=JSON.stringify({gateway:'testing-secret',accounts:{'one@example.org':'temporary-1','two@example.org':'temporary-2'}});
+const request=(body,cookie="",origin="https://example.org")=>new Request(endpoint,{method:"POST",headers:{"x-sama-mail":"1",origin,"content-type":"application/json",cookie},body:JSON.stringify(body)});
+test('cookies, address overrides, locked accounts, cross-session checks, CSRF and logout',async()=>{
+ const auth=async()=>profile;
+ const reply=await handle(request({action:'login',name:'first',password:'test-credentials'}),config,auth);
+ assert.equal(reply.status,200);
+ const cookie=reply.headers.get('set-cookie');assert.match(cookie,/HttpOnly; Secure; SameSite=Strict/);
+ const result=await reply.json();assert.doesNotMatch(JSON.stringify(result),/temporary|secret|ticket/);
+ const scope=result.profile.scope;
+ const cmd={action:'list',folder:'inbox',scope};let calls=0;
+ async function run(person){calls++;assert.equal(person.secret,'temporary-1');return {items:[]}}
+ for(const req of [request(cmd),request(cmd,cookie,'https://other.invalid'),request({...cmd,address:'two@example.org'},cookie),request({...cmd,scope:'stale'},cookie)]){
+  assert.ok((await handle(req,config,auth,run)).status>=400);
+ }
+ assert.equal((await handle(request(cmd,cookie),config,async()=>({...profile,mustChange:true}),run)).status,403);
+ assert.equal(calls,0);
+ assert.equal((await handle(request(cmd,cookie),config,auth,run)).status,200);
+ assert.equal(calls,1);
+ assert.equal((await handle(request(cmd,cookie),config,async()=>({ok:false,code:'credentials'}),run)).status,401);
+ assert.equal(calls,1);
+ assert.match((await handle(request({action:'logout',scope},cookie),config,auth)).headers.get('set-cookie'),/Max-Age=0/);
+});
+test('fixed sender, safe attachments, client can select only known mailboxes', async()=>{
+ const draft={action:'send',to:'user@example.org',from:'hacker@example.org',text:'ok',subject:'intro',files:[{name:'note.txt',data:'c2FmZQ==',path:'file:///tmp/never',href:'https://example.org'}]};
+ const msg=compose(profile,draft);
+ assert.equal(msg.from.address,profile.address);
+ assert.equal(msg.attachments[0].content.toString(),'safe');
+ assert.equal(msg.attachments[0].path,undefined);assert.ok(msg.disableFileAccess&&msg.disableUrlAccess);
+ assert.throws(()=>compose(profile,{...draft,to:'hello@site.com\r\nBCC: third@example.org'}));
+ assert.throws(()=>compose(profile,{...draft,subject:'hi\nfrom:'}));
+ assert.throws(()=>compose(profile,{...draft,files:[{name:"a",data:"a".repeat(4200000)}]}));
+ await assert.rejects(mailbox({},'another_user'));
+ assert.equal(await mailbox({list:async()=>[{path:'LarkSent',specialUse:'\\Sent'}]},'sent'),'LarkSent');
+});
+test('gateway rejects unauthenticated direct calls',async()=>{
+ const worker=gateway({},()=>assert.fail('should not call the database'));
+ assert.equal((await worker(request({op:"login"}))).status,403);
+});
