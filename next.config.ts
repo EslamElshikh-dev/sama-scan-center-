@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
-  serverExternalPackages: ["imapflow", "nodemailer", "postal-mime"],
+  serverExternalPackages: ["imapflow", "nodemailer", "postal-mime", "web-push"],
   redirects: async () => [
     {
       source: "/:path*",
