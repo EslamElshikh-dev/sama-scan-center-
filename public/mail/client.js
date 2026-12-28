@@ -364,7 +364,7 @@ document.addEventListener("visibilitychange",async()=>{
  if(document.hidden){document.body.classList.add("locked");return}
  const old=user.scope;
  try{const r=await api("me");if(user?.scope!==old)return;if(r.profile.scope!==old)reset("تغيّر الحساب. سجّل الدخول مجددًا.");else if(scene==="list"&&Date.now()-loadedAt>30000)refresh(false,true);}
- catch(e){if(user?.scope===old)reset("تعذّر تأكيد الجلسة. سجّل الدخول مجددًا.")}
+ catch{if(user?.scope===old)reset("تعذّر تأكيد الجلسة. سجّل الدخول مجددًا.")}
  finally{if(!document.hidden)document.body.classList.remove("locked")}
 });
 setInterval(()=>{if(!demo&&user&&!document.hidden&&scene==="list"&&!query&&!filter&&folder==="inbox"&&$("threads")?.scrollTop===0&&Date.now()-loadedAt>=90000)refresh(false,true)},90000);
