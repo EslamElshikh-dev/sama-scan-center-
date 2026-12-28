@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
+  serverExternalPackages: ["imapflow", "nodemailer", "postal-mime"],
   redirects: async () => [
     {
       source: "/:path*",
@@ -35,6 +36,7 @@ const nextConfig: NextConfig = {
     },
   ],
   headers: async () => [
+    { source: "/mail/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/mail" }, { key: "Cache-Control", value: "no-cache" }] },
     {
       source: "/(.*)",
       headers: [
