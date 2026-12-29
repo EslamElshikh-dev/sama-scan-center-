@@ -1,4 +1,5 @@
 const paths={
+  clock:'<circle cx="12" cy="12" r="9.2"/><path d="M12 6v6l4 2"/>',
   mail:'<rect x="2" y="4" width="20" height="16" rx="3.5"/><path d="m3 6 7.3 5.3a3 3 0 0 0 3.4 0L21 6"/>',
   inbox:'<path d="M3 13 6 5.5A2 2 0 0 1 7.8 4h8.4A2 2 0 0 1 18 5.5l3 7.5v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 13h5l1.8 2.5h4.4L16 13h5"/>',
   reply:'<path d="M20 18c0-5-3-9-11-9V5l-6 6 6 6v-4c6 0 8 1 11 5Z"/>',
@@ -35,8 +36,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,k=>({"&":"&amp;","<":"&lt;",">":"&
 const phoneIcon='<img class="appicon" src="/mail/icon-192.png" alt="">';
 const head=(title,extra='')=>`<header class="line"><button class="simple" data-c="back" aria-label="رجوع">${icon("back")}</button><h2>${title}</h2>${extra}</header>`;
 const boxes={inbox:["الوارد","inbox"],outbox:["الصادر","outgoing"],sent:["المرسلة","send"],drafts:["المسودات","draft"]};
-const labels={inbox:"البريد الوارد",sent:"الرسائل المرسلة",outbox:"البريد الصادر",drafts:"المسودات"};
-const errors={test_wait:"انتظر ٣٠ ثانية قبل اختبار الإشعارات مرة أخرى.",unavailable:"خدمة الإشعارات غير متاحة حاليًا.",push_invalid:"تعذّر ربط الجهاز. افتح الرابط في المتصفح الرئيسي وأعد المحاولة.",subscription_expired:"انتهى اشتراك هذا الجهاز. فعّل الإشعارات مجددًا.",push_failed:"تعذّر إرسال التنبيه التجريبي. أعد المحاولة بعد قليل.",credentials:"تحقق من اسم المستخدم وكلمة المرور.",service:"تعذّر الاتصال بنظام المركز. حاول بعد قليل.",provider:"تعذّر الاتصال بخادم البريد. حاول مجددًا.",blocked:"حدّث الصفحة لفتح جلسة آمنة.",unbound:"هذا الحساب غير مفعّل للبريد.",password:"اختر كلمة مرور جديدة من ١٢ حرفًا على الأقل، بحد أقصى ٧٢ بايت.",different:"تغيّر الحساب المفتوح. سجّل الدخول مجددًا.",offline:"تحقق من اتصال الإنترنت ثم حاول مجددًا.",rate_limit:"وصلت إلى حد المحاولات. حاول بعد ١٥ دقيقة.",large:"الحد الأقصى ٥ مرفقات بإجمالي ٣ ميجابايت.",large_read:"حجم الرسالة كبير. افتحها في تطبيق البريد الأساسي.",folder:"لم يتوفر هذا المجلد لدى مزوّد البريد.",missing:"تغيّرت الرسالة. حدّث القائمة.",address:"أدخل عنوان بريد صحيحًا. افصل العناوين بفاصلة.",invalid:"راجع بيانات الرسالة وحاول مجددًا.",empty:"اكتب موضوعًا أو نصًا للرسالة.",save:"لم نتمكن من حفظ المسودة.",refused:"لم يقبل الخادم الإرسال. تحقّق من العناوين.",uncertain:"لم نتأكد من الإرسال. راجع المرسلة قبل المحاولة مجددًا.",duplicate:"عولج طلب الإرسال مسبقًا. راجع المرسلة أولًا."};
+const labels={scheduled:"المجدولة",inbox:"البريد الوارد",sent:"الرسائل المرسلة",outbox:"البريد الصادر",drafts:"المسودات"};
+const errors={schedule_time:"اختر موعدًا قادمًا خلال سنة بتوقيت الرياض.",schedule_changed:"تغيّرت حالة الرسالة. افتح المجدولة للتأكد قبل أي محاولة أخرى.",queue_full:"وصلت إلى ٣٠ رسالة مجدولة. ألغِ إحداها لإضافة رسالة جديدة.",too_long:"النص أو عدد التنسيقات كبير. اختصر الرسالة قليلًا.",test_wait:"انتظر ٣٠ ثانية قبل اختبار الإشعارات مرة أخرى.",unavailable:"خدمة الإشعارات غير متاحة حاليًا.",push_invalid:"تعذّر ربط الجهاز. افتح الرابط في المتصفح الرئيسي وأعد المحاولة.",subscription_expired:"انتهى اشتراك هذا الجهاز. فعّل الإشعارات مجددًا.",push_failed:"تعذّر إرسال التنبيه التجريبي. أعد المحاولة بعد قليل.",credentials:"تحقق من اسم المستخدم وكلمة المرور.",service:"تعذّر الاتصال بنظام المركز. حاول بعد قليل.",provider:"تعذّر الاتصال بخادم البريد. حاول مجددًا.",blocked:"حدّث الصفحة لفتح جلسة آمنة.",unbound:"هذا الحساب غير مفعّل للبريد.",password:"اختر كلمة مرور جديدة من ١٢ حرفًا على الأقل، بحد أقصى ٧٢ بايت.",different:"تغيّر الحساب المفتوح. سجّل الدخول مجددًا.",offline:"تحقق من اتصال الإنترنت ثم حاول مجددًا.",rate_limit:"وصلت إلى حد المحاولات. حاول بعد ١٥ دقيقة.",large:"الحد الأقصى ٥ مرفقات بإجمالي ٣ ميجابايت.",large_read:"حجم الرسالة كبير. افتحها في تطبيق البريد الأساسي.",folder:"لم يتوفر هذا المجلد لدى مزوّد البريد.",missing:"تغيّرت الرسالة. حدّث القائمة.",address:"أدخل عنوان بريد صحيحًا. افصل العناوين بفاصلة.",invalid:"راجع بيانات الرسالة وحاول مجددًا.",empty:"اكتب موضوعًا أو نصًا للرسالة.",save:"لم نتمكن من حفظ المسودة.",refused:"لم يقبل الخادم الإرسال. تحقّق من العناوين.",uncertain:"لم نتأكد من الإرسال. راجع المرسلة قبل المحاولة مجددًا.",duplicate:"عولج طلب الإرسال مسبقًا. راجع المرسلة أولًا."};
 const demo=new URLSearchParams(location.search).get("preview")==="1";
 let user=null,folder="inbox",filter="",query="",items=[],before=null,selected=null,version=0,scene="",timer,timeout,install;
 let queue=[],draft=null,lastRead=0,seq=0,returnScroll=0,loadedAt=0;
@@ -208,7 +209,7 @@ function readyText(box,id){
 }
 function readAhead(index=null){
  clearTimeout(prepareTimer);
- if(demo||!user||!items.length||folder==="outbox"||document.hidden||navigator.connection?.saveData)return;
+ if(demo||!user||!items.length||folder==="outbox"||folder==="scheduled"||document.hidden||navigator.connection?.saveData)return;
  const scope=user.scope,epoch=textEpoch,box=folder;
  prepareTimer=setTimeout(async()=>{
    if(!current(scope)||document.hidden||epoch!==textEpoch||box!==folder||scene!==(index===null?"list":"read")||document.body.classList.contains("locked")||preparing.has(box))return;
@@ -266,7 +267,7 @@ function markOpened(box,item){
  seenWrites.set(key,pending);
 }
 function rememberList(){
- if(!loadedAt||folder==="outbox"||!$("threads")||items.length>110)return;
+ if(!loadedAt||folder==="scheduled"||folder==="outbox"||!$("threads")||items.length>110)return;
  keepView(viewKey(),{folder,items,before,scroll:$("threads").scrollTop,loadedAt,scope:user.scope});
 }
 function invalidate(box){
@@ -297,7 +298,7 @@ function requestList(props,initial,timing){
  loading.set(key,req);return req.promise;
 }
 function switchView(box,search="",only="",force=false){
- if(!Object.hasOwn(boxes,box))return;
+ if(box!=="scheduled"&&!Object.hasOwn(boxes,box))return;
  const started=performance.now();
  rememberList();seq++;lastRead++;msg("");
  folder=box;query=search;filter=only;
@@ -321,10 +322,11 @@ function home(){
  <div class="toparea">
  <div class="apptitle">${phoneIcon}<div class="brandtext">سما ميل<bdi dir="ltr">${esc(user.address)}</bdi></div>
  ${button("refresh","تحديث البريد","reload")}<button type="button" class="simple bellbtn" id="bell" data-c="bell" aria-label="إشعارات البريد">${icon("bell",22)}</button><button data-c="me" class="me" aria-label="حسابي">${icon("user",23,1.85)}</button></div>
- ${folder==="outbox"?"":`<form class="search" role="search" id="search"><button type="submit" aria-label="بحث">${icon("search",21)}</button><input type="search" name="q" aria-label="بحث في البريد" value="${esc(query)}" maxlength="100" placeholder="ابحث عن رسالة أو مرسل" enterkeyhint="search" autocomplete="off">${button("filter","تصفية البريد","filter")}</form>`}
+ ${folder==="outbox"||folder==="scheduled"?"":`<form class="search" role="search" id="search"><button type="submit" aria-label="بحث">${icon("search",21)}</button><input type="search" name="q" aria-label="بحث في البريد" value="${esc(query)}" maxlength="100" placeholder="ابحث عن رسالة أو مرسل" enterkeyhint="search" autocomplete="off">${button("filter","تصفية البريد","filter")}</form>`}
  </div>
  <div class="heading">
- <div class="titlemail"><h1>${labels[folder]}</h1><span id="count" hidden></span><span class="grow"></span><span id="sync" role="status"></span></div>
+ <div class="titlemail"><h1>${labels[folder]}</h1><span id="count" hidden></span><span class="grow"></span><span id="sync" role="status"></span>
+ ${folder==="scheduled"?'':`<button type="button" class="calendarlink" data-c="folder" data-id="scheduled">${icon("clock",16)}المجدولة</button>`}</div>
  <div id="filters"></div></div>
  <div class="pushhint" id="tips" hidden><button data-c="bell">${icon("bell",19)} فعّل تنبيهات البريد الجديد</button><button data-c="skipTip" aria-label="إخفاء الاقتراح">${icon("close",18)}</button></div>
  <div class="mailbody"><div id="pull" hidden>${icon("reload",19)} <span></span></div>
@@ -343,7 +345,7 @@ function home(){
  }
 }
 function showFilters(){
- if(folder==="outbox")return;
+ if(folder==="outbox"||folder==="scheduled")return;
  $("filters").innerHTML=`<div class="quick">${[["","الكل",""],["unread","غير مقروء","mail"],["starred","المميّزة","star"]].map(([f,label,sym])=>`<button class="pill" data-c="quick" data-value="${f}" aria-pressed="${filter===f}">${sym?icon(sym,16):""}${label}</button>`).join("")}
  ${query||filter?button("clear","إلغاء التصفية والبحث","close"):""}</div>`;
 }
@@ -390,6 +392,7 @@ function empty(text,retry=false){return `<div class="blank"><span>${icon(retry?"
 function list(){
  const node=$("threads");if(!node)return;
  updateCount();
+ if(folder==="scheduled"){showSchedules(node);return}
  if(folder==="outbox"){
    node.innerHTML=queue.length?queue.map((m,i)=>row({name:m.to,subject:m.subject,preview:m.status,time:m.time,attachment:m.files.length},i)).join(""):empty("لا توجد رسائل قيد الإرسال.");return;
  }
@@ -401,6 +404,7 @@ function skeleton(n){
 async function refresh(more=false,quiet=false,initial=null,timing=null,navStart=null){
  const started=performance.now();
  const node=$("threads");if(!node||!user)return;
+ if(folder==="scheduled")return refreshSchedules(node,quiet);
  if(folder==="outbox"){list();showStatus();if(navStart!=null)measure("folder",navStart,true);return}
  if(more&&!before)return;
  if(!more&&(!quiet||!pendingNew)&&node.getAttribute("aria-busy")==="true")return;
@@ -452,7 +456,7 @@ async function refresh(more=false,quiet=false,initial=null,timing=null,navStart=
 }
 function pullGesture(){
  const node=$("threads"),indicator=$("pull");
- if(folder==="outbox")return;
+ if(folder==="outbox"||folder==="scheduled")return;
  node.addEventListener("scroll",()=>readAhead(),{passive:true});
  let start=null,ready=false;
  const resetPull=()=>{start=null;ready=false;indicator.hidden=true};
@@ -510,6 +514,7 @@ function renderMessage(m){
  `<button data-c="reply" class="main">${icon("reply")}رد</button><button data-c="forward" class="sec">${icon("send",21)}إعادة توجيه</button>`}</footer></div>`);
  starButton(m.starred);
  const node=$("bodytext");
+ if(m.rich)window.SamaEditor.paint(node.querySelector(".paper"),m.rich,m.text);
  let touch;
  node.addEventListener("touchstart",e=>{
    touch=e.touches.length===1&&e.touches[0].clientX>35&&e.touches[0].clientX<innerWidth-35?e.touches[0]:null;
@@ -631,6 +636,105 @@ function readFile(file){return new Promise((resolve,reject)=>{
  const r=new FileReader();r.onerror=()=>reject(Error("invalid"));r.onload=()=>resolve({name:file.name,data:String(r.result).split(",")[1],size:file.size});r.readAsDataURL(file);
 })}
 function sizeOK(files){if(files.length>5||files.reduce((n,f)=>n+f.size,0)>3145728)throw Error("large")}
+// Use a Riyadh wall clock regardless of the phone's locale or timezone.
+const riyadhLabel=at=>new Intl.DateTimeFormat("ar-EG",{timeZone:"Asia/Riyadh",weekday:"short",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(at);
+const riyadhValue=at=>new Date(at+10800000).toISOString().slice(0,16);
+function setScheduleTime(option){
+ const slot=$("scheduleTime");
+ if(!slot)return;
+ if(option==="morning"){
+   slot.value=riyadhValue(Date.now()+86400000).slice(0,10)+"T09:00";
+ }else slot.value=riyadhValue(Math.ceil((Date.now()+3600000)/60000)*60000);
+}
+function pickSchedule(){
+ if(!draft||draft.busy||draft.loading)return;
+ const el=$("letter").elements;
+ if(!el.to.value.trim()){el.to.focus();return msg(errors.address)}
+ if(!el.subject.value.trim()&&!$("editor").textContent.trim()&&!draft.files.length)return msg(errors.empty);
+ const value=draft.job?.at||Math.ceil((Date.now()+3600000)/60000)*60000;
+ const now=Date.now();
+ popup(draft.job?"تعديل موعد الإرسال":"إرسال لاحقًا",`<form id="scheduleForm">
+ <p>بتوقيت الرياض (‎UTC+3‎). ${demo?"هذه معاينة فقط. لن تُرسل الرسالة.":"سيُرسل الخادم الرسالة حتى لو كان جهازك مغلقًا."}</p>
+ <div class="times"><button type="button" class="pill" data-c="quickTime" data-when="hour">بعد ساعة</button><button type="button" class="pill" data-c="quickTime" data-when="morning">غدًا ٩ صباحًا</button></div>
+ <label for="scheduleTime">التاريخ والوقت</label>
+ <input type="datetime-local" id="scheduleTime" dir="ltr" required min="${riyadhValue(now+60000)}" max="${riyadhValue(now+366*86400000)}" value="${riyadhValue(value)}">
+ <div class="notice" role="alert" id="timeError"></div>
+ <button type="submit" class="main wide">${icon("clock",20)}${draft.job?"حفظ التعديل":"تأكيد الجدولة"}</button></form>`);
+ $("scheduleForm").onsubmit=e=>{
+   e.preventDefault();
+   const at=Date.parse($("scheduleTime").value+":00+03:00");
+   if(!Number.isSafeInteger(at)||at<=Date.now()||at>Date.now()+366*86400000){$("timeError").textContent=errors.schedule_time;return}
+   modal.close();submit(false,at);
+ };
+}
+const states={
+ pending:"بانتظار الموعد",sending:"جارٍ الإرسال",copy:"تم الإرسال. الحفظ قيد المحاولة",filing:"تم الإرسال. جارٍ حفظ النسخة",
+ failed:"لم تُرسل. راجع الرسالة والموعد",unknown:"الإرسال غير مؤكّد. راجع المستلم قبل إعادة الإرسال",
+ partial:"قَبِل الخادم بعض المستلمين فقط",unfiled:"تم الإرسال وتعذّر حفظ النسخة"
+};
+function showSchedules(node){
+ const actions=(job,i)=>{
+   const btn=(cmd,caption,cls="")=>`<button class="pill ${cls}" data-c="${cmd}" data-id="${i}">${caption}</button>`;
+   const pending=job.status==="pending";
+   const edit=!job.locked&&pending?btn("changeJob","تعديل الرسالة والموعد"):"";
+   const retry=job.status==="unfiled"?btn("retryJob","إعادة حفظ النسخة"):"";
+   const cancel=["pending","failed","unknown","partial","unfiled"].includes(job.status)?btn("cancelJob",pending?"إلغاء الجدولة":"إزالة","danger"):"";
+   return '<div class="jobActions">'+edit+retry+cancel+'</div>';
+ };
+ node.innerHTML=items.length?'<div class="jobCaption">كل المواعيد بتوقيت الرياض</div>'+items.map((m,i)=>`<article class="job">
+  <div class="jobTime">${icon("clock",17)}<time>${esc(riyadhLabel(m.at))}</time></div>
+  <h3 dir="auto">${esc(m.locked?"تعذّر فتح الرسالة":m.subject||"بدون موضوع")} ${m.attachment?icon("clip",15):""}</h3>
+  <bdi dir="ltr">${esc(m.to)}</bdi>
+  <p>${esc(states[m.status])}${m.partial&&m.status!=="partial"?" · بعض المستلمين فقط":""}</p>${actions(m,i)}</article>`).join(""):
+  '<div class="blank"><span>'+icon("clock",34)+'</span><p>لا توجد رسائل مجدولة حاليًا.</p><button data-c="write">إنشاء رسالة</button></div>';
+}
+async function refreshSchedules(node,quiet=false){
+ if(node.getAttribute("aria-busy")==="true")return;
+ const id=++seq,ver=version;
+ node.setAttribute("aria-busy","true");showStatus("busy");
+ if(!items.length&&!quiet)node.innerHTML=skeleton(3);
+ try{
+   const r=await api("scheduledList");
+   if(ver!==version||seq!==id)return;
+   if(items.length>r.items.length)invalidate("sent");
+   items=r.items;loadedAt=Date.now();showSchedules(node);showStatus();
+ }catch(e){
+   if(ver!==version||seq!==id)return;
+   showStatus("retry");
+   if(!items.length)node.innerHTML=empty(safeError(e),true);else msg(safeError(e));
+ }finally{node.setAttribute("aria-busy","false")}
+}
+async function handleJob(el,cmd){
+ const job=items[Number(el.dataset.id)],ver=version;
+ if(!job||folder!=="scheduled"||scene!=="list")return;
+ const token={id:job.id,version:job.version};
+ el.disabled=true;
+ try{
+   if(cmd==="changeJob"){
+     const r=await api("scheduledRead",token);if(version!==ver)return;
+     return write("resume",{...r.letter,job:{...token,at:r.at}});
+   }
+   const cancel=cmd==="cancelJob";
+   if(cancel&&!confirm(job.status==="pending"?"إلغاء الجدولة نهائيًا؟ لن تُرسل هذه الرسالة.":"إزالة السجل؟ هذا الإجراء لا يسحب البريد المُرسل."))return;
+   await api(cancel?"cancelSchedule":"retryCopy",token);
+   if(version!==ver)return;
+   switchView("scheduled","","",true);msg(cancel?(job.status==="pending"?"تم إلغاء الجدولة.":"تمت إزالة السجل."):"ستُحفظ نسخة فقط دون تكرار الإرسال.");
+ }catch(e){
+   if(version===ver){msg(safeError(e));refresh(false,true)}
+ }finally{el.disabled=false}
+}
+const demoQueue=new Map();
+function sampleSchedule(action,p){
+ if(action==="scheduledList")return {items:[...demoQueue.values()].map(({job})=>job).sort((a,b)=>a.at-b.at)};
+ const key=p.id||p.key,old=demoQueue.get(key);
+ if(action==="schedule"||action==="reschedule"){
+   demoQueue.set(key,{job:{id:key,version:(p.version||0)+1,at:p.at,status:"pending",to:p.to,subject:p.subject,attachment:!!p.files.length},letter:p});
+   return {id:key};
+ }
+ if(action==="scheduledRead")return {letter:old.letter,at:old.job.at};
+ demoQueue.delete(key);return {};
+}
+
 async function write(mode="new",failed=null){
  const m=selected,edit=mode==="edit",answer=mode==="reply",forward=mode==="forward";
  if(scene==="list")returnScroll=$("threads")?.scrollTop||0;
@@ -641,7 +745,7 @@ async function write(mode="new",failed=null){
    d.cc=edit?formatAddress(m.cc):"";
    d.subject=(answer&&!/^re:/i.test(m.subject)?"Re: ":forward?"Fwd: ":"")+m.subject;
    if(answer)d.inReplyTo=m.mid;
-   if(edit){d.draftId=m.id;d.text=m.text;if(m.shortened)throw Error("large_read")}
+   if(edit){d.draftId=m.id;d.text=m.text;d.rich=m.rich;if(m.shortened)throw Error("large_read")}
    if(forward)d.text="\n\n—— رسالة مُعاد توجيهها ——\nمن "+formatAddress(m.from)+"\n"+m.subject+"\n\n"+m.text;
    if(!answer&&m.files.length){
      sizeOK(m.files.filter(f=>!f.approximate));if(m.files.length>5)throw Error("large");msg("جارٍ تحميل المرفقات…");
@@ -649,17 +753,21 @@ async function write(mode="new",failed=null){
    }
  }
  if(!user)return;
- draft=d;navigate();
- page("compose",`<div class="reader">${head(edit?"تعديل المسودة":answer?"رد على رسالة":forward?"إعادة توجيه":"إنشاء رسالة",button("attach","إرفاق ملف","clip"))}
+ draft=d;d.busy=false;navigate();
+ page("compose",`<div class="reader">${head(d.job?"تعديل الرسالة المجدولة":edit?"تعديل المسودة":answer?"رد على رسالة":forward?"إعادة توجيه":"إنشاء رسالة",button("attach","إرفاق ملف","clip"))}
  <form id="letter"><div class="writing">
  <div class="senderlabel">من <bdi dir="ltr">${esc(user.address)}</bdi></div>
  <label class="field">إلى<input inputmode="email" autocomplete="off" name="to" dir="ltr" maxlength="700" aria-label="إلى" value="${esc(d.to)}" autocapitalize="off" spellcheck="false"><button type="button" class="flat" data-c="cc">نسخة</button></label>
  <label class="field" id="cc" ${d.cc?"":"hidden"}>نسخة<input inputmode="email" name="cc" dir="ltr" autocomplete="off" value="${esc(d.cc)}" maxlength="700" autocapitalize="off"></label>
  <label class="field"><input name="subject" placeholder="الموضوع" aria-label="الموضوع" maxlength="250" value="${esc(d.subject)}" dir="auto"></label>
  <input id="pick" type="file" hidden multiple>
- <div id="files"></div><textarea name="text" maxlength="100000" aria-label="نص الرسالة" placeholder="اكتب رسالتك هنا…" dir="auto">${esc(d.text)}</textarea>
+ <div id="files"></div>
+ ${d.job?`<div class="scheduleNote">الموعد الحالي ${esc(riyadhLabel(d.job.at))} بتوقيت الرياض. يظل الموعد ساريًا حتى تحفظ التعديل.</div>`:""}
+ ${window.SamaEditor.toolbar()}
+ <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص الرسالة" data-placeholder="اكتب رسالتك هنا…" dir="auto" spellcheck="true"></div>
  <small>حتى ٥ مرفقات بإجمالي ٣ ميجابايت</small></div>
- <footer><button type="submit" class="main">${icon("send",21)}إرسال</button><button type="button" class="sec" data-c="save">${icon("draft",21)}حفظ مسودة</button></footer></form></div>`);
+ <footer class="composeActions">${d.job?`<button type="button" class="main" data-c="schedule">${icon("clock",19)}تعديل الموعد وحفظ الرسالة</button>`:`<button type="submit" class="main">${icon("send",19)}إرسال</button><button type="button" class="sec" data-c="schedule">${icon("clock",19)}جدولة</button><button type="button" class="sec" data-c="save">${icon("draft",19)}حفظ مسودة</button>`}</footer></form></div>`);
+ window.SamaEditor.mount($("editor"),d);
  attachUI();
  $("pick").onchange=async ev=>{
    const files=Array.from(ev.currentTarget.files);ev.currentTarget.value="";
@@ -668,7 +776,7 @@ async function write(mode="new",failed=null){
     if(draft===d){d.files.push(...addition);attachUI()}
    }catch(e){msg(safeError(e))}finally{d.loading=false}
  };
- $("letter").onsubmit=e=>{e.preventDefault();submit(false)};
+ $("letter").onsubmit=e=>{e.preventDefault();if(d.job)pickSchedule();else submit(false)};
 }
 function finished(){
  invalidate("sent");invalidate("drafts");
@@ -676,18 +784,38 @@ function finished(){
  const b=mount.querySelector('[data-id="outbox"]');
  if(b&&b.lastChild?.nodeType===3)b.lastChild.nodeValue=boxes.outbox[0]+(queue.length?" ("+queue.length+")":"");
  if(folder==="outbox"){list();showStatus()}
- else if(folder==="sent"||folder==="drafts")refresh(false,true);
+ else if(folder==="sent"||folder==="drafts"){
+   // Supersede any older request, even when the folder is still busy.
+   seq++;$("threads").removeAttribute("aria-busy");refresh(false,true);
+ }
 }
-async function submit(save){
+async function submit(save,at=null){
  const d=draft;if(!d||d.busy||d.loading)return;
- Object.assign(d,Object.fromEntries(new FormData($("letter"))));
+ try{Object.assign(d,Object.fromEntries(new FormData($("letter"))),window.SamaEditor.read($("editor")))}
+ catch(e){return msg(safeError(e))}
+ if(d.job&&!at)return pickSchedule();
  if(!save&&!d.to.trim())return msg(errors.address);
  if(!d.text.trim()&&!d.subject.trim()&&!d.files.length)return msg(errors.empty);
  if(!demo&&!navigator.onLine)return msg("أنت غير متصل. اترك الرسالة مفتوحة وأعد المحاولة بعد عودة الاتصال.");
- if(demo&&!save)return msg("المعاينة للعرض فقط. سجّل الدخول لإرسال بريد حقيقي.");
+ if(demo&&!save&&!at)return msg("المعاينة للعرض فقط. سجّل الدخول لإرسال بريد حقيقي.");
  if(!save&&!d.subject.trim()&&!confirm("إرسال الرسالة بدون موضوع؟"))return;
  d.busy=true;const scope=user.scope;
- const payload={to:d.to,cc:d.cc,subject:d.subject,text:d.text,files:d.files,draftId:d.draftId,inReplyTo:d.inReplyTo,key:crypto.randomUUID()};
+ const payload={to:d.to,cc:d.cc,subject:d.subject,text:d.text,rich:d.rich,files:d.files,draftId:d.draftId,inReplyTo:d.inReplyTo,key:crypto.randomUUID()};
+ if(at){
+   d.scheduleKey??=crypto.randomUUID();
+   const job=d.job;
+   try{
+     msg("جارٍ حفظ الموعد…");
+     await api(job?"reschedule":"schedule",{...payload,key:d.scheduleKey,id:job?.id,version:job?.version,at});
+     if(draft!==d||user?.scope!==scope)return;
+     if(history.state?.detail)history.back();
+     draft=null;selected=null;switchView("scheduled","","",true);
+     msg((demo?"معاينة فقط · ":"")+"تمت الجدولة ليوم "+riyadhLabel(at)+" بتوقيت الرياض.");
+   }catch(e){
+     if(draft===d)msg(["offline","service","provider"].includes(e.message)?"تعذّر تأكيد الجدولة. راجع المجدولة قبل المحاولة مجددًا.":safeError(e),true);
+   }finally{d.busy=false}
+   return;
+ }
  if(save){
    try{msg("جارٍ حفظ المسودة…");await api("save",payload);if(draft!==d)return;invalidate("drafts");leave(folder==="drafts");msg("تم حفظ المسودة.")}
    catch(e){if(draft===d)msg(safeError(e))}finally{d.busy=false}return;
@@ -695,14 +823,21 @@ async function submit(save){
  d.time=Date.now();d.status="قيد الإرسال";queue.unshift(d);leave();msg("جارٍ الإرسال…");
  try{
    const r=await api("send",payload);if(user?.scope!==scope)return;
-   queue=queue.filter(x=>x!==d);msg(r.rejected?.length?"لم تصل الرسالة إلى "+r.rejected.join("، "):r.saved?"تم إرسال الرسالة.":"تم الإرسال، تعذّر تأكيد حفظ النسخة في المرسلة.");
+   queue=queue.filter(x=>x!==d);
+   const summary=r.rejected?.length?"لم يقبل الخادم الإرسال إلى "+r.rejected.join("، ")+".":"تم إرسال الرسالة.";
+   const note=r.saved?"":r.retrying?" جارٍ حفظ النسخة تلقائيًا. لا تُعد الإرسال.":" تعذّر حفظ النسخة. لا تُعد الإرسال.";
+   msg(summary+note,!r.saved||!!r.rejected?.length);
+   sharedTabs?.postMessage({type:"filed",scope});
  }catch(e){if(user?.scope!==scope)return;d.busy=false;d.status=safeError(e);msg(d.status+" راجع الصادر.")}
  if(user?.scope===scope)finished();
 }
 function wantBack(){
  if(scene==="compose"){
   if(draft.busy)return;
-  const f=new FormData($("letter"));if(draft.files.length||Array.from(f.values()).some(Boolean)){
+  if(draft.job){
+    popup("مغادرة التعديل",'<p>ستظل الرسالة الأصلية مجدولة بموعدها السابق.</p><button class="choice danger" data-c="discard">تجاهل التعديلات</button><button class="choice" data-c="close">متابعة التعديل</button>');return;
+  }
+  const f=new FormData($("letter"));if($("editor")?.textContent||draft.files.length||Array.from(f.values()).some(Boolean)){
    popup("مغادرة الرسالة",'<button class="choice" data-c="save">حفظ في المسودات</button><button class="choice danger" data-c="discard">تجاهل التعديلات</button><button class="choice" data-c="close">متابعة الكتابة</button>');return;
   }
  }
@@ -723,7 +858,7 @@ async function installApp(){
  popup("إضافة سما ميل",`<div class="guide">${phoneIcon}<b>على الآيفون</b><p>افتح الرابط في سفاري واضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» ثم «إضافة».</p><b>على أندرويد</b><p>من قائمة Chrome اختر «التثبيت وإنشاء اختصار» ثم «تثبيت»، أو «إضافة إلى الشاشة الرئيسية» حسب إصدار المتصفح.</p></div>`);
 }
 function choose(f){
- if(!Object.hasOwn(boxes,f))return;
+ if(f!=="scheduled"&&!Object.hasOwn(boxes,f))return;
  if(folder===f&&!filter&&!query){
    if($("threads").scrollTop>0){$("threads").scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});return}
    refresh(false,onInbox());return;
@@ -775,6 +910,9 @@ document.addEventListener("click",async event=>{
   case "unread":case "star":el.disabled=true;await flag(cmd==="star"?"starred":"unread");break;
   case "download":el.disabled=true;await download(i);break;
   case "save":modal.close();await submit(true);break;
+  case "schedule":pickSchedule();break;
+  case "quickTime":setScheduleTime(el.dataset.when);break;
+  case "changeJob":case "cancelJob":case "retryJob":await handleJob(el,cmd);break;
   case "discard":leave(false,true);break;
   case "attach":$("pick").click();break;
   case "detach":if(!draft.busy){draft.files.splice(i,1);attachUI()}break;
@@ -812,7 +950,7 @@ function cover(on,failed=false){
 async function recheck(){
  if(!user||demo||scene==="retryLogout")return;
  const run=++validation,scope=user.scope;
- const update=scene==="list"&&!$("threads").scrollTop&&(pendingNew&&onInbox()||Date.now()-loadedAt>30000);
+ const update=scene==="list"&&!$("threads").scrollTop&&(folder==="sent"||folder==="scheduled"||pendingNew&&onInbox()||Date.now()-loadedAt>30000);
  const inbox=update&&onInbox()&&!loading.size;
  cover(true);
  try{
@@ -848,10 +986,10 @@ window.addEventListener("online",()=>{
 });
 window.addEventListener("offline",()=>{if(scene==="list")showStatus()});
 setInterval(()=>{
- if(!demo&&user&&!document.hidden&&!document.body.classList.contains("locked")&&navigator.onLine&&scene==="list"&&onInbox()&&$("threads")?.scrollTop===0&&Date.now()-loadedAt>=25000&&!loading.size)refresh(false,true);
+ if(!demo&&user&&!document.hidden&&!document.body.classList.contains("locked")&&navigator.onLine&&scene==="list"&&(onInbox()||folder==="scheduled"||folder==="sent"&&!filter&&!query)&&$("threads")?.scrollTop===0&&Date.now()-loadedAt>=25000&&!loading.size)refresh(false,true);
 },15000);
 document.addEventListener("keydown",e=>{
- if(modal.open||!user||document.body.classList.contains("locked")||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.matches("input,textarea"))return;
+ if(modal.open||!user||document.body.classList.contains("locked")||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.isContentEditable||e.target.matches("input,textarea,select"))return;
  if(e.key==="Escape"&&["read","opening","compose"].includes(scene))wantBack();
  else if(scene==="read"&&["ArrowLeft","ArrowRight"].includes(e.key))openRow(readingIndex+(e.key==="ArrowLeft"?1:-1));
  else if(scene==="list"&&e.key==="/"&&$("search")){e.preventDefault();$("search").elements.q.focus()}
@@ -877,13 +1015,14 @@ const samples=[
  return {name,folder:box,subject,preview,id:"demo"+i,text:preview,from:[box==="inbox"?them:me],to:[box==="inbox"?me:them],files:i===1?[{index:0,name:"مثال.txt",size:12}]:[],attachment:i===1,time:Date.now()-[0,1560000,86400000,86400000,94000000,97000000][i],unread:i<2,starred:i===2};
 });
 function sample(action,p){
+ if(["schedule","reschedule","scheduledList","scheduledRead","cancelSchedule"].includes(action))return sampleSchedule(action,p);
  if(action==="list")return {items:samples.filter(m=>m.folder===p.folder&&(!p.filter||m[p.filter])&&(!p.query||(m.name+m.subject+m.text).includes(p.query))).map(m=>({...m})),unread:samples.filter(m=>m.unread).length};
  if(action==="file")return {name:"example.txt",file:btoa("Sama Mail demo")};
  const m=samples.find(x=>x.id===p.id);
  if(action==="flag"){m[p.kind]=p.value;return {}}
  if(action==="read"){m.unread=false;return {message:{...m}}}
  if(action==="save"){
-   const row={name:p.to,folder:"drafts",subject:p.subject,preview:p.text,id:p.draftId||crypto.randomUUID(),text:p.text,from:[{address:"mail@example.com"}],to:[{address:p.to}],files:[],time:Date.now()};
+   const row={name:p.to,folder:"drafts",subject:p.subject,preview:p.text,id:p.draftId||crypto.randomUUID(),text:p.text,rich:p.rich,from:[{address:"mail@example.com"}],to:[{address:p.to}],files:[],time:Date.now()};
    if(p.draftId)Object.assign(samples.find(x=>x.id===p.draftId),row);else samples.unshift(row);return {};
  }
  throw Error("invalid");
@@ -1025,6 +1164,7 @@ if(sharedTabs)sharedTabs.onmessage=e=>{
  }
  if(e.data?.type==="out"&&current(e.data.scope)||e.data?.type==="in"&&!current(e.data.scope))reset("تغيّرت جلسة البريد في نافذة أخرى.");
  if(e.data?.type==="bell"&&current(e.data.scope))checkBell();
+ if(e.data?.type==="filed"&&current(e.data.scope))finished();
 };
 if(!demo&&"serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{
  const data=e.data;
