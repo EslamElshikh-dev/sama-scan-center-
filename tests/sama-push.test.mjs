@@ -126,15 +126,56 @@ test("installed shell only precaches anonymous public resources, and never an au
  const cache={match:async key=>memory.get(key)?.clone(),put:async(key,value)=>memory.set(key,value)};
  const fetch=async(path,opts)=>{
    calls.push(path);assert.equal(opts.credentials,"omit");
-   if(path==="/mail/shell?v=6")return new Response("public layout",{headers:{"x-sama-shell":"6","content-type":"text/html","content-security-policy":"default-src 'none'"}});
+   if(path==="/mail/shell?v=7")return new Response("public layout",{headers:{"x-sama-shell":"7","content-type":"text/html","content-security-policy":"default-src 'none'"}});
    return new Response("asset",{headers:{"content-type":"application/javascript"}});
  };
  vm.runInNewContext(readFileSync("public/mail/sw.js","utf8"),{self,URL,Response,fetch,caches:{open:async()=>cache}});
  let done;
  events.install({waitUntil:p=>{done=p}});await done;
  assert.equal(calls.includes("/mail"),false);assert.equal(calls.includes("/mail/api"),false);
- assert.equal(memory.has("/mail/client.js?v=6"),true);
+ assert.equal(memory.has("/mail/client.js?v=7"),true);
  events.fetch({request:{url:self.location.origin+"/mail",mode:"navigate",method:"GET"},respondWith:p=>{done=p}});
  assert.equal(await (await done).text(),"public layout");
  events.fetch({request:{url:self.location.origin+"/mail/api",mode:"cors",method:"POST"},respondWith:()=>assert.fail("API intercepted")});
+});
+
+import {EventEmitter} from "node:events";
+import {follow} from "../lib/sama-mail/watch.mjs";
+import {arrivalState} from "../lib/sama-mail/push.mjs";
+test("IDLE wakes immediately, uses only read-only metadata, checks consent, and closes",async()=>{
+ const c=new EventEmitter(),sent=[],events=[];
+ Object.assign(c,{mailbox:{exists:1,uidValidity:31n},capabilities:new Map([["IDLE",true]]),usable:true,
+   getMailboxLock:async(path,options)=>{assert.equal(path,"INBOX");assert.ok(options.readOnly);return {release(){}}},
+   idle:async()=>{setImmediate(()=>{c.mailbox.exists=2;c.emit("exists",{prevCount:1,count:2})})},
+   fetchAll:async(range,q)=>{
+     assert.ok(!q.source&&!q.bodyParts);
+     return Array.from({length:c.mailbox.exists},(_,i)=>({uid:i+1,flags:new Set()}));
+   },
+   close(){this.usable=false}
+ });
+ const stats=await follow(c,Date.now()+3000,async page=>{events.push(page.items.length);return true},async(client,page)=>{
+   assert.equal(page.items.length,2);
+   const jobs=[{address,lease:"1",epoch:31,next:2,endpointId:"A"},{address,lease:"2",epoch:31,next:2,endpointId:"B"}];
+   const report=await dispatch({accounts:{[address]:"secret"}},conf,async(task,data)=>{
+     if(task==="poll"){assert.equal(data.arrival,address);return {ok:true,jobs}}
+     if(task==="confirm")return {ok:data.lease==="1"};
+     return {ok:true};
+   },(_p,j)=>arrivalState(client,page,j),async(_conf,job)=>sent.push(job.endpointId),{arrival:address,epoch:31,uid:2});
+   assert.equal(report.delivered,1);
+   c.close();
+   return true;
+ },{items:[{id:"31-1"}]});
+ assert.deepEqual(sent,["A"]);assert.deepEqual(events,[1,2]);
+ assert.equal(stats.events,1);assert.equal(stats.idle,true);
+ assert.equal(c.listenerCount("exists"),0);assert.equal(c.usable,false);
+});
+test("a server without IDLE still discovers mail with a bounded NOOP fallback",async()=>{
+ const c=new EventEmitter();
+ let count=0;
+ Object.assign(c,{mailbox:{exists:0,uidValidity:5n},capabilities:new Map(),usable:true,
+   getMailboxLock:async()=>({release(){}}),noop:async()=>{c.mailbox.exists=1},
+   fetchAll:async()=>[{uid:5,flags:new Set()}],close(){this.usable=false}
+ });
+ const result=await follow(c,Date.now()+1000,async()=>true,async()=>{count++;c.close();return true},null,10);
+ assert.equal(count,1);assert.equal(result.idle,false);
 });

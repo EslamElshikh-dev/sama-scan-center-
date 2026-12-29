@@ -147,6 +147,10 @@ function enter(p,start={}){
  user=p;clearTimeout(timeout);
  timeout=setTimeout(()=>reset("انتهت جلسة البريد. سجّل الدخول مجددًا."),Math.max(p.expires-Date.now(),0));
  if(p.mustChange){login();return}
+ for(const box of ["sent","drafts"]){
+   const r=start.folders?.[box];
+   if(r)keepView(JSON.stringify([box,"",""]),{folder:box,items:r.items,before:r.before,loadedAt:Date.now()-r.age,scroll:0,scope:p.scope});
+ }
  const snapshot=start.cached;
  if(snapshot){
    items=snapshot.items;before=snapshot.before;inboxCount=snapshot.unread;
@@ -154,7 +158,7 @@ function enter(p,start={}){
  }
  if(document.hidden&&!demo)cover(true);
  home();
- if(snapshot)list();
+ if(snapshot){list();readAhead()}
  if(start.quick&&start.timing&&!document.hidden&&window.requestAnimationFrame){
    // Time navigation to the first painted inbox, not the splash screen. Piggyback
    // three integer durations on the live refresh; never send message data.
@@ -182,6 +186,78 @@ function keepView(key,value){
  views.delete(key);views.set(key,value);
  if(views.size>9)views.delete(views.keys().next().value);
 }
+// Read-ahead belongs to the current visible tab only. Never put message
+// bodies in local storage, the background worker, or a server-side cache.
+const texts=new Map(),preparing=new Set(),seenWrites=new Map();
+let textEpoch=0,prepareTimer,testStarted=null,measurements=0;
+const textKey=(box,id)=>JSON.stringify([user.scope,box,id]);
+function clearTexts(){
+ textEpoch++;texts.clear();preparing.clear();clearTimeout(prepareTimer);
+}
+function rememberText(box,m){
+ if(document.hidden||!user||demo||m.folder!==box||m.text?.length>90000)return;
+ const key=textKey(box,m.id);
+ texts.delete(key);
+ texts.set(key,{m,until:Date.now()+120000});
+ if(texts.size>10)texts.delete(texts.keys().next().value);
+}
+function readyText(box,id){
+ const key=textKey(box,id),entry=texts.get(key);
+ if(entry&&entry.until>Date.now()&&!document.hidden&&user.expires>Date.now()&&!document.body.classList.contains("locked"))return entry.m;
+ texts.delete(key);return null;
+}
+function readAhead(){
+ clearTimeout(prepareTimer);
+ if(demo||!user||!items.length||folder==="outbox"||document.hidden||navigator.connection?.saveData)return;
+ const scope=user.scope,epoch=textEpoch,box=folder;
+ prepareTimer=setTimeout(async()=>{
+   if(!current(scope)||document.hidden||epoch!==textEpoch||box!==folder||scene!=="list"||document.body.classList.contains("locked")||preparing.has(box))return;
+   const ids=items.slice(0,6).filter(m=>!readyText(box,m.id)).map(m=>m.id);
+   if(!ids.length)return;
+   preparing.add(box);
+   try{
+     const r=await api("prepare",{folder:box,ids});
+     if(!current(scope)||epoch!==textEpoch||document.hidden)return;
+     for(const m of r.messages||[])if(ids.includes(m.id))rememberText(box,m);
+   }catch{/* An explicit open always has a direct fallback. */}
+   finally{if(epoch===textEpoch)preparing.delete(box)}
+ },100);
+}
+// Limit measurements per tab and send only integer durations and fixed
+// categories after the browser has had an opportunity to paint the content.
+function measure(kind,started,hit){
+ if(demo||!user||document.hidden||measurements>=16&&kind!=="receipt")return;
+ const scope=user.scope,ver=version;
+ const record=()=>{
+   if(!current(scope)||ver!==version||document.hidden)return;
+   const ms=Math.round(performance.now()-started);
+   if(ms<0||ms>120000)return;
+   measurements++;
+   api("measure",{kind,ms,hit}).catch(()=>{});
+ };
+ if(kind==="receipt")record();
+ else if(window.requestAnimationFrame)requestAnimationFrame(()=>requestAnimationFrame(record));
+}
+// Only an actual open may mark a prepared row read. Serialize any subsequent
+// "mark unread" behind the write and recover the badge if the provider fails.
+function markOpened(box,item){
+ const scope=user.scope,key=box+":"+item.id;
+ if(seenWrites.has(key))return;
+ const pending=api("flag",{folder:box,id:item.id,kind:"unread",value:false}).catch(()=>{
+   if(!current(scope))return;
+   item.unread=true;
+   invalidate(box);
+   if(folder===box){
+     const related=items.find(x=>x.id===item.id);
+     if(related)related.unread=true;
+     if(selected?.id===item.id)selected.unread=true;
+     if(scene==="list"){list();refresh(false,true)}
+   }
+   if(inboxCount!==null){inboxCount++;badge(inboxCount);updateCount()}
+   msg("تعذّر تأكيد القراءة. حدّث البريد للمحاولة مجددًا.");
+ }).finally(()=>{if(seenWrites.get(key)===pending)seenWrites.delete(key)});
+ seenWrites.set(key,pending);
+}
 function rememberList(){
  if(!loadedAt||folder==="outbox"||!$("threads")||items.length>110)return;
  keepView(viewKey(),{folder,items,before,scroll:$("threads").scrollTop,loadedAt,scope:user.scope});
@@ -205,7 +281,7 @@ function requestList(props,initial,timing){
  const req={folder:props.folder,promise:task.then(r=>{
   // A slow first page may finish while a different folder is active.
   if(!props.before&&scope===user?.scope&&loading.get(key)===req&&savedKey!==viewKey()&&!views.has(savedKey)){
-    keepView(savedKey,{folder:props.folder,items:r.items,before:r.before,unread:r.unread,scroll:0,loadedAt:Date.now(),scope});
+    keepView(savedKey,{folder:props.folder,items:r.items,before:r.before,unread:r.unread,scroll:0,loadedAt:Date.now()-(r.age||0),scope});
   }
   return r;
  }).finally(()=>{
@@ -215,19 +291,21 @@ function requestList(props,initial,timing){
 }
 function switchView(box,search="",only="",force=false){
  if(!Object.hasOwn(boxes,box))return;
+ const started=performance.now();
  rememberList();seq++;lastRead++;msg("");
  folder=box;query=search;filter=only;
  const saved=views.get(viewKey());
- const recent=saved?.scope===user.scope&&Date.now()-saved.loadedAt<180000?saved:null;
+ const recent=saved?.scope===user.scope&&Date.now()-saved.loadedAt<360000?saved:null;
  items=recent?.items||[];before=recent?.before||null;loadedAt=recent?.loadedAt||0;
  home();
  if(recent){
-   list();$("threads").scrollTop=force?0:recent.scroll;
+   list();$("threads").scrollTop=force?0:recent.scroll;readAhead();
+   measure("folder",started,true);
    if(folder==="inbox"&&inboxCount===null&&recent.unread!=null){
      inboxCount=recent.unread;updateCount();badge(inboxCount);
    }
  }
- if(force||!recent||Date.now()-loadedAt>20000||onInbox()&&pendingNew)refresh(false,!!recent&&!force);
+ if(force||!recent||Date.now()-loadedAt>20000||onInbox()&&pendingNew)refresh(false,!!recent&&!force||onInbox()&&pendingNew,null,null,recent?null:started);
 }
 function home(){
  const tabs=Object.entries(boxes).map(([f,[label,sym]])=>`<button class="tab ${folder===f?"active":""}" data-c="folder" data-id="${f}" aria-current="${folder===f?"page":"false"}">
@@ -313,11 +391,12 @@ function list(){
 function skeleton(n){
  return '<div class="skeleton" role="status" aria-label="جارٍ التحميل">'+'<div><i></i><span><b></b><b></b><b></b></span></div>'.repeat(n)+'</div>';
 }
-async function refresh(more=false,quiet=false,initial=null,timing=null){
+async function refresh(more=false,quiet=false,initial=null,timing=null,navStart=null){
+ const started=performance.now();
  const node=$("threads");if(!node||!user)return;
- if(folder==="outbox"){list();showStatus();return}
+ if(folder==="outbox"){list();showStatus();if(navStart!=null)measure("folder",navStart,true);return}
  if(more&&!before)return;
- if(!more&&!quiet&&node.getAttribute("aria-busy")==="true")return;
+ if(!more&&(!quiet||!pendingNew)&&node.getAttribute("aria-busy")==="true")return;
  const id=++seq,ver=version;
  const keep=!!(more||items.length||loadedAt);
  const top=mount.querySelector('[data-c="refresh"]');
@@ -325,7 +404,10 @@ async function refresh(more=false,quiet=false,initial=null,timing=null){
  if(!keep)node.innerHTML=skeleton(5);
  if(more)node.querySelector('[data-c=more]')?.setAttribute("disabled","");
  try{
-   const r=await requestList({folder,query,filter,before:more?before:null},initial,timing);
+   const sync=quiet&&!more&&onInbox()&&!seenWrites.size&&!flagging.size;
+   // After a push, only use the monitored page if it already includes the new head.
+   const after=sync&&pendingNew?items[0]?.id||"empty":null;
+   const r=await requestList({folder,query,filter,before:more?before:null,sync,after},initial,timing);
    if(id!==seq||version!==ver)return;
    if(more&&items.length&&r.items.length&&r.items[0].id.split("-")[0]!==items[0].id.split("-")[0]){
      invalidate(folder);items=[];before=null;return refresh();
@@ -341,10 +423,15 @@ async function refresh(more=false,quiet=false,initial=null,timing=null){
      items=r.items.concat(items.slice(overlap+1));
    }else{items=r.items;before=r.before}
    if(more)before=r.before;
-   loadedAt=Date.now();
+   loadedAt=Date.now()-(r.age||0);
    if(folder==="inbox"&&r.unread!=null){inboxCount=r.unread;badge(inboxCount)}
    if(onInbox()&&!more&&(!quiet||!pos)){pendingNew=false;showArrival()}
    list();showStatus();
+   if(!more){
+     if(navStart!=null)measure("folder",navStart,false);
+     else if(onInbox())measure("sync",started,!!r.live);
+     readAhead();
+   }
    const idx=oldId?items.findIndex(m=>m.id===oldId):-1;
    node.scrollTop=idx>=0?node.querySelectorAll(".row")[idx].offsetTop+offset:quiet||more?pos:0;
  }catch(e){
@@ -426,28 +513,41 @@ function renderMessage(m){
  },{passive:true});
 }
 async function openRow(i){
+ const started=performance.now();
  if(scene==="list")returnScroll=$("threads").scrollTop;
  if(folder==="outbox"){
    const q=queue[i];if(!q||q.busy)return msg("جارٍ إرسال الرسالة.");
    popup("رسالة في الصادر",`<p>${esc(q.status)}</p><button class="choice" data-c="editFailed" data-id="${i}">مراجعة الرسالة</button><button class="choice danger" data-c="remove" data-id="${i}">إزالة من الصادر</button>`);return;
  }
  const item=items[i];if(!item)return;
- const id=++lastRead;
+ const id=++lastRead,prepared=readyText(folder,item.id),epoch=textEpoch;
  selected=null;readingIndex=i;msg("");navigate();
  page("opening",`<div class="reader">${head(boxes[folder][0],steps(i))}<div class="reading"><h1 dir="auto">${esc(item.subject||"بدون موضوع")}</h1><div id="wait">${skeleton(2)}</div></div></div>`);
  const ver=version;
  try{
-   const {message:m}=await api("read",{folder,id:item.id,parts:true});
+   if(prepared){
+     // Server-side revocation or an account change must also block a warm read.
+     const scope=user.scope;
+     const {profile}=await api("me");
+     if(!current(scope))return;
+     if(profile.scope!==scope||profile.address!==user.address||profile.mustChange){
+       reset("تغيّرت جلسة البريد. سجّل الدخول مجددًا.");return;
+     }
+     if(epoch!==textEpoch||document.hidden)throw Error("offline");
+   }
+   const m=prepared?{...prepared,starred:item.starred,unread:false}:(await api("read",{folder,id:item.id,parts:true})).message;
    if(id!==lastRead||version!==ver)return;
+   if(!prepared&&epoch===textEpoch)rememberText(folder,m);
+   if(prepared&&item.unread&&folder==="inbox")markOpened(folder,item);
    if(item.unread&&folder==="inbox"&&inboxCount>0){inboxCount--;badge(inboxCount)}
    for(const [key,saved] of views)if(saved.folder===folder)views.delete(key);
    for(const [key,req] of loading)if(req.folder===folder)loading.delete(key);
    item.unread=m.unread;
    if(flagging.has(folder+":"+m.id))m.starred=item.starred;
    else item.starred=m.starred;
-   selected=m;renderMessage(m);
+   selected=m;renderMessage(m);measure("read",started,!!prepared);
  }catch(e){
-   if(version===ver&&id===lastRead)$("wait").innerHTML=`<div class="blank"><p>${esc(safeError(e))}</p><button data-c="retryRead">إعادة المحاولة</button></div>`;
+   if(version===ver&&id===lastRead&&$("wait"))$("wait").innerHTML=`<div class="blank"><p>${esc(safeError(e))}</p><button data-c="retryRead">إعادة المحاولة</button></div>`;
  }
 }
 function starButton(value){
@@ -472,12 +572,15 @@ async function flag(kind,index=readingIndex){
  const ver=version;
  if(kind==="starred")apply(value);
  try{
+   if(kind==="unread"&&seenWrites.has(key))await seenWrites.get(key);
+   if(scope!==user?.scope)return;
    await api("flag",{folder:box,id:m.id,kind,value});
    if(scope!==user?.scope)return;
    const priorLoad=loadedAt;
    invalidate(box);
    if(kind==="unread"){
-    m.unread=true;if(box==="inbox"&&inboxCount!==null){inboxCount++;badge(inboxCount)}
+    if(!m.unread&&box==="inbox"&&inboxCount!==null){inboxCount++;badge(inboxCount)}
+    m.unread=true;
     if(ver===version)leave(true);else if(scene==="list"&&folder===box)refresh(false,true);
    }else{
     apply(value);
@@ -644,7 +747,7 @@ document.addEventListener("click",async event=>{
    try{localStorage.setItem("sama-mail-theme",pref)}catch{/* Session appearance only. */}
    setTheme(pref);account();break;
   }
-  case "refresh":refresh();break;
+  case "refresh":refresh(false,onInbox());break;
   case "more":refresh(true);break;
   case "open":await openRow(i);break;
   case "back":wantBack();break;
@@ -693,7 +796,7 @@ async function recheck(){
  const inbox=update&&onInbox()&&!loading.size;
  cover(true);
  try{
-   const r=await api("me",{inbox});
+   const r=await api("me",{inbox,quick:true});
    if(scope!==user?.scope||validation!==run||document.hidden)return;
    if(r.profile.scope!==scope||r.profile.address!==user.address||r.profile.mustChange!==user.mustChange){
      reset("تغيّرت جلسة البريد. سجّل الدخول مجددًا.");return;
@@ -701,6 +804,7 @@ async function recheck(){
    cover(false);
    if(user.mustChange)return;
    if(update&&scene==="list"&&!$("threads").scrollTop)refresh(false,true,onInbox()?r.inboxRequest:null);
+   else if(scene==="list")readAhead();
    if(!bellBusy&&(Date.now()-bellChecked>90000||alertsAvailable()&&Notification.permission!==lastPermission))checkBell();
  }catch(e){
    if(scope===user?.scope&&validation===run&&!document.hidden){
@@ -709,12 +813,12 @@ async function recheck(){
    }
  }
 }
-window.addEventListener("pagehide",()=>{validation++;cover(true)});
+window.addEventListener("pagehide",()=>{validation++;clearTexts();cover(true)});
 window.addEventListener("pageshow",e=>{if(e.persisted){if(user&&!demo)recheck();else cover(false)}});
 window.addEventListener("beforeunload",e=>{if((scene==="compose"||queue.length)&&!demo){e.preventDefault();e.returnValue=""}});
 document.addEventListener("visibilitychange",()=>{
  if(!user||demo||scene==="retryLogout")return;
- if(document.hidden){validation++;cover(true)}
+ if(document.hidden){validation++;clearTexts();cover(true)}
  else recheck();
 });
 window.addEventListener("online",()=>{
@@ -724,8 +828,8 @@ window.addEventListener("online",()=>{
 });
 window.addEventListener("offline",()=>{if(scene==="list")showStatus()});
 setInterval(()=>{
- if(!demo&&user&&!document.hidden&&!document.body.classList.contains("locked")&&navigator.onLine&&scene==="list"&&onInbox()&&$("threads")?.scrollTop===0&&Date.now()-loadedAt>=90000)refresh(false,true);
-},90000);
+ if(!demo&&user&&!document.hidden&&!document.body.classList.contains("locked")&&navigator.onLine&&scene==="list"&&onInbox()&&$("threads")?.scrollTop===0&&Date.now()-loadedAt>=25000&&!loading.size)refresh(false,true);
+},15000);
 document.addEventListener("keydown",e=>{
  if(modal.open||!user||document.body.classList.contains("locked")||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.matches("input,textarea"))return;
  if(e.key==="Escape"&&["read","opening","compose"].includes(scene))wantBack();
@@ -881,6 +985,7 @@ async function pushAction(action){
     if(!sub)throw Error("subscription_expired");
     bellPanel("جارٍ إرسال إشعار الاختبار…");
     const started=Date.now();
+    testStarted=performance.now();
     await api("pushTest",{endpoint:sub.endpoint});
     note=receipt>=started?"أكّد جهازك استلام إشعار الاختبار.":"أُرسل إشعار الاختبار. بانتظار تأكيد الجهاز. إذا لم يظهر، راجع الأذونات ووضع التركيز.";
   }
@@ -906,6 +1011,7 @@ if(!demo&&"serviceWorker" in navigator)navigator.serviceWorker.addEventListener(
  if(!current(data?.scope)||user.mustChange)return;
  if(data.type==="test-shown"){
    receipt=Date.now();
+   if(testStarted!=null){measure("receipt",testStarted,false);testStarted=null}
    const note="أكّد جهازك استلام إشعار الاختبار.";
    if(modal.open&&modal.querySelector(".bellart"))bellPanel(note);else msg(note);
    return;
@@ -923,7 +1029,7 @@ if(!demo&&"serviceWorker" in navigator)navigator.serviceWorker.addEventListener(
 });
 function release(){
  const scope=user?.scope;
- validation++;views.clear();loading.clear();flagging.clear();
+ validation++;clearTexts();views.clear();loading.clear();flagging.clear();seenWrites.clear();testStarted=null;measurements=0;
  loadedAt=returnScroll=readingScroll=receipt=0;pendingNew=false;inboxCount=null;
  bellOn=false;alertHidden=false;bellChecked=0;watchId++;
  if(scope&&!demo)forgetDevice(scope).catch(()=>{});

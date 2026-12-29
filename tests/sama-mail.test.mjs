@@ -257,3 +257,75 @@ test("unavailable shared cache falls back to the authenticated provider stream",
  const [first,second]=(await r.text()).trim().split("\n").map(JSON.parse);
  assert.equal(first.cached,null);assert.deepEqual(second,{ok:true,items:[]});
 });
+
+import {prepareText,reconcile} from "../lib/sama-mail/provider.mjs";
+import {primeNavigation,navigation} from "../lib/sama-mail/preview.mjs";
+test("verified, recent live summaries, separate folder keys, and an explicit fresh read",async()=>{
+ const store=fakeStore(),conf=JSON.parse(config),a=profile.address;
+ const warm=await primeNavigation(conf,async p=>{
+   const page={items:[{id:"80-1",subject:p.address}],before:null};
+   return {sent:page,drafts:{items:[],before:null}};
+ },store);
+ assert.equal(warm.updated,4);
+ const folders=await navigation(conf,a,store);
+ assert.equal(folders.sent.items[0].subject,a);
+ assert.equal(folders.drafts.items.length,0);
+ assert.equal(await getPreview(conf,a,store),null);
+ const replay={get:async()=>store.map.values().next().value};
+ assert.equal(await getPreview(conf,a,replay,"drafts"),null);
+ await savePreview(conf,a,previewPage,store,Date.now(),"inbox",true);
+ const cookie="__Host-samasc_mail="+"2".repeat(64);
+ let calls=0;
+ const call=(data,identity=profile)=>handle(request(data,cookie),config,async()=>identity,async()=>{calls++;return previewPage},store);
+ const r=await (await call({action:"me",quick:true,inbox:true})).json(),scope=r.profile.scope;
+ assert.ok(r.cached.live);
+ assert.equal(r.folders.sent.items[0].subject,a);
+ assert.equal(r.folders.drafts.items.length,0);
+ const check={action:"list",scope,folder:"inbox",sync:true};
+ assert.equal((await (await call(check)).json()).items.length,22);
+ assert.equal(calls,0);
+ assert.equal((await call(check,{ok:false,code:"credentials"})).status,401);
+ assert.equal((await call({...check,action:"prepare"},{...profile,mustChange:true})).status,403);
+ assert.equal((await call({...check,action:"measure",kind:"private",ms:1})).status,400);
+ assert.equal(calls,0);
+ await call({...check,sync:false});await call({...check,query:"fixture"});
+ await savePreview(conf,a,previewPage,store,Date.now()-15000,"inbox",true);
+ await call(check);assert.equal(calls,3);
+});
+test("bounded prepare reads text only, never sets flags or fetches attachments",async()=>{
+ const parts={type:"multipart/mixed",childNodes:[
+   {type:"text/plain",part:"1",size:10},{type:"application/pdf",part:"2",disposition:"attachment",size:1000000}
+ ]};
+ const read=[];
+ const c={
+   async fetchAll(range,q,options){
+     assert.equal(options.uid,true);
+     if(q.source){
+       assert.equal(range,"5");
+       return [{uid:5,source:Buffer.from("Subject: hello\r\nContent-Type: text/plain\r\n\r\nprepared")}];
+     }
+     return [{uid:5,size:74,bodyStructure:{type:"text/plain"}},{uid:7,size:200000,bodyStructure:{type:"text/plain"}},
+       {uid:8,size:56,bodyStructure:{type:"text/plain"},flags:new Set(["\\Deleted"])},
+       {uid:9,size:1000010,bodyStructure:parts},{uid:11,size:10,bodyStructure:{type:"text/plain"}}];
+   },
+   async fetchOne(id,q){
+     read.push(q.bodyParts);
+     return {uid:Number(id),bodyParts:new Map([["1.mime",Buffer.from("Content-Type: text/plain")],["1",Buffer.from("test")]])};
+   }
+ };
+ const b={folder:"inbox",ids:["10-5","10-7","10-8","10-9"]};
+ const {messages}=await prepareText(c,b,10n);
+ assert.deepEqual(messages.map(m=>m.id),["10-5","10-9"]);
+ assert.equal(messages[0].text.trim(),"prepared");assert.equal(messages[0].unread,true);
+ assert.deepEqual(read,[["1.mime","1"]]);assert.equal(messages[1].files[0].part,"2");
+ await assert.rejects(prepareText(c,b,11),/missing/);
+ await assert.rejects(prepareText(c,{...b,ids:b.ids.concat(b.ids)},10),/invalid/);
+});
+test("flag reconciliation detects externally read, flagged and replaced messages",async()=>{
+ const previous={items:[{id:"11-4",unread:true}],unread:1,before:null};
+ const c={mailbox:{exists:1,uidValidity:11n},fetchAll:async()=>[{uid:4,flags:new Set(["\\Seen","\\Flagged"])}]};
+ const fresh=await reconcile(c,previous);
+ assert.equal(fresh.unread,0);assert.ok(fresh.items[0].starred);
+ c.fetchAll=async()=>[{uid:8,flags:new Set()}];
+ assert.equal((await reconcile(c,fresh)).items[0].id,"11-8");
+});

@@ -43,7 +43,14 @@ begin
     with chosen as (
       select d.session_hash from samascan_auth.mail_devices d
       join samascan_auth.live_mail_devices v on v.session_hash=d.session_hash
-      where d.due_at<=now() order by d.due_at limit 30 for update of d skip locked
+      -- Arrival signals can wake the matching mailbox during the normal
+      -- cooldown only for a new UID. Honor existing leases and retry backoff.
+      where case when payload ? 'arrival' then
+        v.bound_address=payload->>'arrival' and d.uid_epoch=(payload->>'epoch')::bigint
+        and d.next_uid<=(payload->>'uid')::bigint
+        and (d.due_at<=now() or (d.lease is null and d.failures=0))
+      else d.due_at<=now() end
+      order by d.due_at limit 30 for update of d skip locked
     ), leased as (
       update samascan_auth.mail_devices d set due_at=now()+interval '100 seconds',lease=gen_random_uuid()
       from chosen c where d.session_hash=c.session_hash returning d.*
