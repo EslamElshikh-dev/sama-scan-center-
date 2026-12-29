@@ -42,13 +42,14 @@ let user=null,folder="inbox",filter="",query="",items=[],before=null,selected=nu
 let queue=[],draft=null,lastRead=0,seq=0,returnScroll=0,loadedAt=0;
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+" م.ب":Math.max(1,Math.ceil(n/1024))+" ك.ب";
 const safeError=e=>Object.hasOwn(errors,e.message)?errors[e.message]:"تعذّرت العملية، حاول مرة أخرى.";
+const format={};
 function when(t,full=false){
  if(!t)return "";
- const d=new Date(t);
- if(full)return d.toLocaleString("ar-EG",{dateStyle:"medium",timeStyle:"short"});
- if(d.toDateString()===new Date().toDateString())return d.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
- if(d.toDateString()===new Date(Date.now()-86400000).toDateString())return "أمس";
- return d.toLocaleDateString("ar-EG",{day:"numeric",month:"short"});
+ const d=new Date(t),day=d.toDateString();
+ if(full)return (format.full??=new Intl.DateTimeFormat("ar-EG",{dateStyle:"medium",timeStyle:"short"})).format(d);
+ if(day===new Date().toDateString())return (format.time??=new Intl.DateTimeFormat("ar-EG",{hour:"numeric",minute:"2-digit"})).format(d);
+ if(day===new Date(Date.now()-86400000).toDateString())return "أمس";
+ return (format.day??=new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"short"})).format(d);
 }
 function msg(note,persist=false){
  clearTimeout(timer);$("toast").textContent=note;$("toast").hidden=!note;
@@ -69,15 +70,38 @@ function reset(note=""){
  cover(false);
  clearTimeout(timeout);user=null;queue=[];selected=null;draft=null;folder="inbox";query="";filter="";items=[];before=null;seq++;lastRead++;msg("");login(note);
 }
+// The first line unlocks the UI. Continue reading the inbox without another POST.
+async function readStart(response){
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let buffer="";
+ async function next(){
+   for(;;){
+     const index=buffer.indexOf("\n");
+     if(index>=0){
+       const line=buffer.slice(0,index);buffer=buffer.slice(index+1);
+       return JSON.parse(line);
+     }
+     const chunk=await reader.read();
+     if(chunk.done)throw Error("offline");
+     buffer+=decoder.decode(chunk.value,{stream:true});
+   }
+ }
+ const result=await next();
+ result.inbox=next().catch(()=>({ok:false,code:"offline"})).finally(()=>reader.releaseLock());
+ return result;
+}
+function startOptions(){
+ return !new URLSearchParams(location.search).has("write")&&"ReadableStream" in window&&"TextDecoder" in window?{preload:"inbox"}:{};
+}
 async function api(action,props={}){
  if(demo)return sample(action,props);
  const prior=user?.scope;
  let r,data;
  try{
   r=await fetch("/mail/api",{method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"content-type":"application/json","x-sama-mail":"1"},
+    headers:{"content-type":"application/json","x-sama-mail":"1",accept:props.preload?"application/x-ndjson":"application/json"},
     body:JSON.stringify({action,scope:prior,...props}),signal:AbortSignal.timeout(63000)});
-  data=await r.json();
+  data=r.ok&&r.headers.get("content-type")?.startsWith("application/x-ndjson")?await readStart(r):await r.json();
  }catch{throw Error(action==="send"?"uncertain":"offline")}
  if(action!=="login"&&action!=="me"&&prior!==user?.scope)throw Error("different");
  if(!r.ok||!data.ok){
@@ -114,23 +138,25 @@ function login(note=""){
   btn.disabled=true;btn.textContent="لحظة من فضلك…";$("error").textContent="";
   try{
     if(change){await api("change",{password:pw});reset("تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.");return}
-    const r=await api("login",{name:p.get("name").trim(),password:pw,remember:p.get("remember")==="yes"});f.reset();sharedTabs?.postMessage({type:"in",scope:r.profile.scope});enter(r.profile);
+    const r=await api("login",{name:p.get("name").trim(),password:pw,remember:p.get("remember")==="yes",...startOptions()});f.reset();sharedTabs?.postMessage({type:"in",scope:r.profile.scope});enter(r.profile,r.inbox);
   }catch(e){if($("error"))$("error").textContent=safeError(e);btn.disabled=false;btn.textContent=change?"حفظ ومتابعة":"دخول"}
  };
 }
-function enter(p){
+function enter(p,inbox){
  user=p;clearTimeout(timeout);
  timeout=setTimeout(()=>reset("انتهت جلسة البريد. سجّل الدخول مجددًا."),Math.max(p.expires-Date.now(),0));
  if(p.mustChange){login();return}
- home();refresh();checkBell();
+ home();
  if(!demo&&new URLSearchParams(location.search).get("write")==="1"){history.replaceState(null,"","/mail");write()}
+ else refresh(false,false,inbox);
+ checkBell();
 }
 // Only the active tab holds list summaries. Bound the history and discard it on every identity change.
 const views=new Map(),loading=new Map(),flagging=new Set();
 let pendingNew=false,inboxCount=null,validation=0,receipt=0;
 const viewKey=()=>JSON.stringify([folder,query,filter]);
 const onInbox=()=>folder==="inbox"&&!query&&!filter;
-const digits=n=>Number(n).toLocaleString("ar-EG");
+const digits=n=>(format.numbers??=new Intl.NumberFormat("ar-EG")).format(n);
 function keepView(key,value){
  views.delete(key);views.set(key,value);
  if(views.size>9)views.delete(views.keys().next().value);
@@ -144,12 +170,16 @@ function invalidate(box){
  for(const [key,req] of loading)if(req.folder===box)loading.delete(key);
  if(folder===box)loadedAt=0;
 }
-function requestList(props){
+function requestList(props,initial){
  const key=JSON.stringify([user.scope,props]);
  const active=loading.get(key);
  if(active)return active.promise;
  const savedKey=viewKey(),scope=user.scope;
- const req={folder:props.folder,promise:api("list",props).then(r=>{
+ const task=initial?initial.then(page=>{
+   if(!page.ok||!Array.isArray(page.items))throw Error(page.code||"provider");
+   return page;
+ }):api("list",props);
+ const req={folder:props.folder,promise:task.then(r=>{
   // A slow first page may finish while a different folder is active.
   if(!props.before&&scope===user?.scope&&loading.get(key)===req&&savedKey!==viewKey()&&!views.has(savedKey)){
     keepView(savedKey,{folder:props.folder,items:r.items,before:r.before,unread:r.unread,scroll:0,loadedAt:Date.now(),scope});
@@ -260,7 +290,7 @@ function list(){
 function skeleton(n){
  return '<div class="skeleton" role="status" aria-label="جارٍ التحميل">'+'<div><i></i><span><b></b><b></b><b></b></span></div>'.repeat(n)+'</div>';
 }
-async function refresh(more=false,quiet=false){
+async function refresh(more=false,quiet=false,initial=null){
  const node=$("threads");if(!node||!user)return;
  if(folder==="outbox"){list();showStatus();return}
  if(more&&!before)return;
@@ -272,8 +302,9 @@ async function refresh(more=false,quiet=false){
  if(!keep)node.innerHTML=skeleton(5);
  if(more)node.querySelector('[data-c=more]')?.setAttribute("disabled","");
  try{
-   const r=await requestList({folder,query,filter,before:more?before:null});
+   const r=await requestList({folder,query,filter,before:more?before:null},initial);
    if(id!==seq||version!==ver)return;
+   if(!user||user.expires<=Date.now())return reset("انتهت جلسة البريد. سجّل الدخول مجددًا.");
    if(more&&items.length&&r.items.length&&r.items[0].id.split("-")[0]!==items[0].id.split("-")[0]){
      invalidate(folder);items=[];before=null;return refresh();
    }
@@ -638,15 +669,19 @@ async function recheck(){
  const run=++validation,scope=user.scope;
  cover(true);
  try{
-   const r=await api("me");
+   const preload=scene==="list"&&onInbox()&&!$("threads").scrollTop&&
+     (pendingNew||Date.now()-loadedAt>30000)&&!loading.size;
+   const r=await api("me",preload?startOptions():{});
    if(scope!==user?.scope||validation!==run||document.hidden)return;
    if(r.profile.scope!==scope||r.profile.mustChange!==user.mustChange){
      reset("تغيّرت جلسة البريد. سجّل الدخول مجددًا.");return;
    }
    cover(false);
    if(user.mustChange)return;
-   if(scene==="list"&&!$("threads").scrollTop&&(pendingNew&&onInbox()||Date.now()-loadedAt>30000))refresh(false,true);
-   if(!bellBusy)checkBell();
+   if(scene==="list"&&!$("threads").scrollTop&&(pendingNew&&onInbox()||Date.now()-loadedAt>30000)){
+     refresh(false,true,onInbox()?r.inbox:null);
+   }
+   if(!bellBusy&&(Date.now()-bellChecked>90000||alertsAvailable()&&Notification.permission!==lastPermission))checkBell();
  }catch(e){
    if(scope===user?.scope&&validation===run&&!document.hidden){
      if(["credentials","unbound","different"].includes(e.message))reset("سجّل الدخول مجددًا.");
@@ -714,7 +749,7 @@ const iosPhone=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.plat
 const alertsAvailable=()=>!!(window.isSecureContext&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window&&"caches" in window);
 const sharedTabs=!demo&&"BroadcastChannel" in window?new BroadcastChannel("sama-mail-sessions"):null;
 const pushCache="sama-mail-device-v2",pushSlot="/mail/.notification-binding";
-let bellOn=false,alertHidden=false,bellBusy=false,swReady=null,watchId=0;
+let bellOn=false,alertHidden=false,bellBusy=false,swReady=null,watchId=0,bellChecked=0,lastPermission="";
 const sw=()=>Promise.race([swReady||Promise.reject(Error("unavailable")),new Promise((_,reject)=>setTimeout(()=>reject(Error("unavailable")),10000))]);
 const current=scope=>!!scope&&scope===user?.scope&&!demo;
 async function binding(){
@@ -752,16 +787,17 @@ async function checkBell(){
  const run=++watchId;
  try{
   const prev=await binding();if(!current(scope)||run!==watchId)return;
+  lastPermission=Notification.permission;
   if(prev&&prev.scope!==scope){await forgetDevice(prev.scope,true);if(!current(scope)||run!==watchId)return}
   if(Notification.permission!=="granted"){
    if(prev?.scope===scope){await api("pushDisable");await forgetDevice(scope,true)}
-   if(current(scope)&&run===watchId){bellOn=false;showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel()}return;
+   if(current(scope)&&run===watchId){bellChecked=Date.now();bellOn=false;showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel()}return;
   }
   const reg=await sw(),sub=await reg.pushManager.getSubscription();
   if(!current(scope)||run!==watchId)return;
   const enabled=sub&&(await api("pushStatus",{endpoint:sub.endpoint})).enabled;
   if(!current(scope)||run!==watchId)return;
-  bellOn=!!enabled;
+  bellChecked=Date.now();bellOn=!!enabled;
   if(bellOn){
    await (await caches.open(pushCache)).put(pushSlot,Response.json({scope,expires:user.expires}));
    if(inboxCount!==null)badge(inboxCount);
@@ -812,7 +848,7 @@ async function pushAction(action){
     try{await api("pushEnable",{subscription:sub.toJSON()})}
     catch(e){await forgetDevice(scope,true).catch(()=>{});throw e}
     if(!current(scope))return;
-    bellOn=true;alertHidden=true;if(inboxCount!==null)badge(inboxCount);
+    bellChecked=Date.now();lastPermission=Notification.permission;bellOn=true;alertHidden=true;if(inboxCount!==null)badge(inboxCount);
     note="تم تفعيل التنبيهات. جرّب إرسال إشعار إلى جهازك.";
   }else if(action==="pushDisable"){
     bellPanel("جارٍ إيقاف التنبيهات…");
@@ -866,7 +902,7 @@ function release(){
  const scope=user?.scope;
  validation++;views.clear();loading.clear();flagging.clear();
  loadedAt=returnScroll=readingScroll=receipt=0;pendingNew=false;inboxCount=null;
- bellOn=false;alertHidden=false;watchId++;
+ bellOn=false;alertHidden=false;watchId++;bellChecked=0;lastPermission="";
  if(scope&&!demo)forgetDevice(scope).catch(()=>{});
 }
 function shareInstall(){
@@ -882,6 +918,6 @@ async function boot(){
   swReady.catch(()=>{});
  }
  if(demo)return enter({display:"حساب تجريبي",address:"mail@example.com",scope:"demo",expires:Date.now()+3600000});
- try{enter((await api("me")).profile)}catch(e){login(e.message==="credentials"?"":safeError(e))}
+ try{const r=await api("me",startOptions());enter(r.profile,r.inbox)}catch(e){login(e.message==="credentials"?"":safeError(e))}
 }
 boot();
