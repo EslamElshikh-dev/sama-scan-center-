@@ -68,3 +68,120 @@ test("first IMAP page is bounded, with UID cursor, search, and a deleted-message
  c.mailbox.exists=0;
  assert.deepEqual((await listPage(c,b,"INBOX",19)).items,[]);
 });
+
+import {session,forget,firstPage,cachedHead,withConnection} from "../lib/sama-mail/session.mjs";
+import {operate} from "../lib/sama-mail/provider.mjs";
+import {planParts} from "../lib/sama-mail/parts.mjs";
+
+test("stream the verified profile first, isolate snapshots by session, and revalidate every read",async()=>{
+ const start=async(ticket,auth,execute)=>handle(request({action:"me",inbox:true},"__Host-samasc_mail="+ticket),config,auth,execute);
+ let release,checks=0;
+ const wait=new Promise(resolve=>{release=resolve});
+ const page={items:[{subject:"private fixture"}],before:null,unread:1};
+ const auth=async()=>{checks++;return profile};
+ const reply=await start(profile.ticket,auth,async(person,data)=>{
+   assert.equal(person.address,profile.address);
+   assert.deepEqual(data,{action:"list",folder:"inbox"});
+   await wait;return page;
+ });
+ assert.match(reply.headers.get("cache-control"),/no-store/);
+ assert.match(reply.headers.get("Server-Timing"),/auth;dur=/);
+ const reader=reply.body.getReader();
+ const head=JSON.parse(new TextDecoder().decode((await reader.read()).value));
+ assert.equal(head.cached,null);
+ release();
+ assert.deepEqual(JSON.parse(new TextDecoder().decode((await reader.read()).value)),{ok:true,...page});
+ const again=await start(profile.ticket,auth,async()=>page);
+ const [snapshot,fresh]=(await again.text()).trim().split("\n").map(JSON.parse);
+ assert.equal(snapshot.cached.items[0].subject,page.items[0].subject);
+ assert.equal(fresh.ok,true);assert.equal(checks,2);
+ const other=await start("c".repeat(64),async()=>({...profile,address:"two@example.org"}),async()=>({items:[]}));
+ assert.doesNotMatch(await other.text(),/private fixture|one@example|temporary/);
+ const secondDevice=await start("d".repeat(64),auth,async()=>({items:[]}));
+ assert.doesNotMatch(await secondDevice.text(),/private fixture/);
+ const invalid=await start(profile.ticket,async()=>({ok:false,code:"credentials"}),async()=>assert.fail());
+ assert.equal(invalid.status,401);assert.doesNotMatch(await invalid.text(),/private fixture/);
+ const locked=await start(profile.ticket,async()=>({...profile,mustChange:true}),async()=>assert.fail());
+ assert.equal((await locked.json()).profile.mustChange,true);
+});
+test("logout invalidates in-flight lists and a server outage does not undo a successful login",async()=>{
+ const cookie="__Host-samasc_mail="+profile.ticket;
+ const auth=async()=>profile;
+ const response=await handle(request({action:"login",name:"first",password:"fixture",inbox:true}),config,auth,async()=>{throw Error("sensitive")});
+ assert.match(response.headers.get("set-cookie"),/HttpOnly/);
+ const [head,failed]=(await response.text()).trim().split("\n").map(JSON.parse);
+ assert.equal(head.ok,true);assert.deepEqual(failed,{ok:false,code:"provider"});
+ const scope=head.profile.scope;
+ let release;
+ const pending=new Promise(resolve=>{release=resolve});
+ const r=await handle(request({action:"me",inbox:true,scope},cookie),config,auth,async()=>pending);
+ await handle(request({action:"logout",scope},cookie),config,auth);
+ release({items:[{subject:"stale private data"}]});
+ assert.doesNotMatch(await r.text(),/stale private data/);
+});
+test("coalesce only matching heads, discard old results after invalidation, and never share a busy socket",async()=>{
+ const state=session("scoped","one",Date.now()+60000);
+ let count=0;
+ const get=()=>firstPage(state,async()=>({items:[++count]}));
+ await Promise.all([get(),get()]);assert.equal(count,1);
+ const old=get();state.head=null;await old;assert.equal(cachedHead(state),null);
+ let opened=0,closed=0;
+ const create=()=>({usable:true,async connect(){this.id=++opened},close(){closed++;this.usable=false}});
+ const call=()=>withConnection(state,create,c=>c.id);
+ assert.equal(await call(),1);
+ assert.equal(await call(),1);
+ assert.deepEqual(await Promise.all([call(),call()]),[1,2]);
+ assert.equal(closed,1);
+ const next=session("scoped","two",Date.now()+60000);
+ assert.equal(closed,2);assert.equal(next.idle,null);assert.equal(state.closed,true);
+ forget("scoped");
+});
+test("retry a disconnected read on a fresh socket, never replay a mutation",async()=>{
+ const state=session("retry","one",Date.now()+60000);
+ const create=()=>({usable:true,async connect(){},close(){this.usable=false}});
+ const stale=(c,reused)=>{if(reused){c.usable=false;throw Error("offline")}return "ok"};
+ await withConnection(state,create,stale);
+ assert.equal(await withConnection(state,create,stale,true),"ok");
+ await withConnection(state,create,stale);
+ await assert.rejects(withConnection(state,create,stale,false),/offline/);
+ forget("retry");
+});
+test("fetch only requested IMAP sections, prefer Arabic plain text, validate identity and preserve attachments",async()=>{
+ const structure={type:"multipart/mixed",childNodes:[
+   {type:"multipart/alternative",childNodes:[{type:"text/plain",part:"1.1",size:18},{type:"text/html",part:"1.2",size:45}]},
+   {type:"application/pdf",part:"2",size:25000000,encoding:"base64",disposition:"attachment",dispositionParameters:{filename:"report.pdf"}},
+   {type:"image/png",part:"3",size:100,disposition:"inline",parameters:{name:"image.png"}}
+ ]};
+ const body=Buffer.from("صباح الخير").toString("base64");
+ let downloads=0,seen=0;
+ const c={mailbox:{uidValidity:9},getMailboxLock:async()=>({release(){}}),
+   async fetchOne(id,q,opts){
+     assert.equal(id,"5");assert.equal(opts.uid,true);assert.equal(q.source,undefined);
+     if(q.bodyStructure)return {uid:5,bodyStructure:structure,flags:new Set(),size:25000500,envelope:{messageId:"<a@b.test>"}};
+     assert.deepEqual(q.bodyParts,["1.1.mime","1.1"]);
+     return {uid:5,bodyParts:new Map([["1.1.mime",Buffer.from("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")],["1.1",Buffer.from(body)]])};
+   },
+   async downloadMany(id,parts,opts){
+     downloads++;assert.deepEqual([id,parts,opts],["5",["3"],{uid:true}]);
+     return {"3":{content:Buffer.from("picture")}};
+   },async messageFlagsAdd(){seen++}
+ };
+ const req={action:"read",id:"9-5",folder:"inbox",parts:true};
+ const {message}=await operate(c,req);
+ assert.equal(downloads,0);assert.equal(seen,1);
+ assert.equal(message.text.trim(),"صباح الخير");assert.equal(message.mid,"<a@b.test>");
+ assert.equal(message.files.length,2);assert.equal(message.files[0].name,"report.pdf");
+ await assert.rejects(operate(c,{...req,action:"file",part:"1.1",index:1}),/missing/);
+ await assert.rejects(operate(c,{...req,id:"10-5"}),/missing/);
+ assert.equal(downloads,0);
+ const result=await operate(c,{...req,action:"file",index:1,part:"3"});
+ assert.equal(result.name,"image.png");assert.equal(Buffer.from(result.file,"base64").toString(),"picture");
+ assert.equal(downloads,1);
+ assert.equal(planParts({type:"multipart/mixed",childNodes:[{type:"message/rfc822",part:"1",size:89}]}),null);
+});
+test("refresh EXISTS on reused inbox sockets and avoid a redundant STATUS for a complete page",async()=>{
+ const c={mailbox:{path:"INBOX",uidValidity:10,exists:0},getMailboxLock:async()=>({release(){}}),
+  async noop(){this.mailbox.exists=1},async fetchAll(range){assert.equal(range,"1:1");return [{uid:34,flags:new Set()}]}};
+ const page=await operate(c,{action:"list",folder:"inbox"},true);
+ assert.equal(page.items[0].id,"10-34");assert.equal(page.unread,1);
+});

@@ -1,7 +1,7 @@
 // A release-specific allowlist for UI assets. Never persist mail, HTML, API or attachment responses.
 const storeName="sama-mail-device-v2",marker="/mail/.notification-binding";
-const ui="sama-mail-ui-v4";
-const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=4","/mail/install.css?v=3",
+const ui="sama-mail-ui-v5";
+const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=5","/mail/install.css?v=3",
  "/mail/credit.css?v=4","/mail/es-mark.webp",
  "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2",
  "/mail/icon-192.png","/mail/icon-96.png","/sama-scan-icon.png"]);
