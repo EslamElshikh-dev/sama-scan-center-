@@ -1,22 +1,22 @@
 // A release-specific allowlist for UI assets. Cache only public assets and a credential-free static shell.
 const storeName="sama-mail-device-v2",marker="/mail/.notification-binding";
-const ui="sama-mail-ui-v7";
-const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=7","/mail/install.css?v=3",
+const ui="sama-mail-ui-v8";
+const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=8","/mail/install.css?v=3",
  "/mail/credit.css?v=4","/mail/es-mark.webp",
  "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2",
  "/mail/icon-192.png","/mail/icon-96.png","/sama-scan-icon.png"]);
-const shellPath="/mail/shell?v=7";
+const shellPath="/mail/shell?v=8";
 async function prepareUI(){
  const cache=await caches.open(ui);
  const options={credentials:"omit",redirect:"error",cache:"no-store"};
- const resources=[shellPath,"/mail/client.js?v=7","/mail/style.css?v=4","/mail/credit.css?v=4",
+ const resources=[shellPath,"/mail/client.js?v=8","/mail/style.css?v=4","/mail/credit.css?v=4",
   "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2","/mail/icon-192.png"];
  await Promise.allSettled(resources.map(async path=>{
    const response=await fetch(path,options);
    if(!response.ok||response.redirected)return;
    const type=response.headers.get("content-type")||"";
    if(path===shellPath){
-     if(response.headers.get("x-sama-shell")!=="7"||!type.startsWith("text/html")||!response.headers.has("content-security-policy"))return;
+     if(response.headers.get("x-sama-shell")!=="8"||!type.startsWith("text/html")||!response.headers.has("content-security-policy"))return;
    }else if(!/^(?:image\/png|font\/woff2|(?:text|application)\/(?:css|javascript))\b/i.test(type))return;
    await cache.put(path,response);
  }));
@@ -52,7 +52,7 @@ self.addEventListener("fetch",event=>{
   if(url.pathname==="/mail"&&self.navigator.onLine!==false){
     try{
       const shell=await (await caches.open(ui)).match(shellPath);
-      if(shell?.headers.get("x-sama-shell")==="7"&&shell.headers.has("content-security-policy"))return shell;
+      if(shell?.headers.get("x-sama-shell")==="8"&&shell.headers.has("content-security-policy"))return shell;
     }catch{/* Network fallback when local storage is unavailable. */}
   }
   return fetch(event.request);

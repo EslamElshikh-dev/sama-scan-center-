@@ -206,13 +206,19 @@ function readyText(box,id){
  if(entry&&entry.until>Date.now()&&!document.hidden&&user.expires>Date.now()&&!document.body.classList.contains("locked"))return entry.m;
  texts.delete(key);return null;
 }
-function readAhead(){
+function readAhead(index=null){
  clearTimeout(prepareTimer);
  if(demo||!user||!items.length||folder==="outbox"||document.hidden||navigator.connection?.saveData)return;
  const scope=user.scope,epoch=textEpoch,box=folder;
  prepareTimer=setTimeout(async()=>{
-   if(!current(scope)||document.hidden||epoch!==textEpoch||box!==folder||scene!=="list"||document.body.classList.contains("locked")||preparing.has(box))return;
-   const ids=items.slice(0,6).filter(m=>!readyText(box,m.id)).map(m=>m.id);
+   if(!current(scope)||document.hidden||epoch!==textEpoch||box!==folder||scene!==(index===null?"list":"read")||document.body.classList.contains("locked")||preparing.has(box))return;
+   let start=0;
+   if(index!==null)start=Math.max(0,index-1);
+   else if($("threads")?.scrollTop>0){
+     const clip=$("threads").getBoundingClientRect().top;
+     start=Math.max(0,Array.from($("threads").querySelectorAll(".row")).findIndex(row=>row.getBoundingClientRect().bottom>clip));
+   }
+   const ids=items.slice(start,start+6).filter(m=>!readyText(box,m.id)).map(m=>m.id);
    if(!ids.length)return;
    preparing.add(box);
    try{
@@ -221,7 +227,7 @@ function readAhead(){
      for(const m of r.messages||[])if(ids.includes(m.id))rememberText(box,m);
    }catch{/* An explicit open always has a direct fallback. */}
    finally{if(epoch===textEpoch)preparing.delete(box)}
- },100);
+ },index===null?65:120);
 }
 // Limit measurements per tab and send only integer durations and fixed
 // categories after the browser has had an opportunity to paint the content.
@@ -446,6 +452,7 @@ async function refresh(more=false,quiet=false,initial=null,timing=null,navStart=
 function pullGesture(){
  const node=$("threads"),indicator=$("pull");
  if(folder==="outbox")return;
+ node.addEventListener("scroll",()=>readAhead(),{passive:true});
  let start=null,ready=false;
  const resetPull=()=>{start=null;ready=false;indicator.hidden=true};
  node.addEventListener("touchstart",e=>{
@@ -460,7 +467,7 @@ function pullGesture(){
    indicator.classList.toggle("ready",ready);
    indicator.querySelector("span").textContent=ready?"اترك للتحديث":"اسحب للتحديث";
  },{passive:true});
- node.addEventListener("touchend",()=>{if(ready)refresh();resetPull()});
+ node.addEventListener("touchend",()=>{if(ready)refresh(false,onInbox());resetPull()});
  node.addEventListener("touchcancel",resetPull);
 }
 let readingIndex=-1,readingScroll=0;
@@ -545,7 +552,7 @@ async function openRow(i){
    item.unread=m.unread;
    if(flagging.has(folder+":"+m.id))m.starred=item.starred;
    else item.starred=m.starred;
-   selected=m;renderMessage(m);measure("read",started,!!prepared);
+   selected=m;renderMessage(m);measure("read",started,!!prepared);readAhead(i);
  }catch(e){
    if(version===ver&&id===lastRead&&$("wait"))$("wait").innerHTML=`<div class="blank"><p>${esc(safeError(e))}</p><button data-c="retryRead">إعادة المحاولة</button></div>`;
  }
@@ -706,7 +713,7 @@ function choose(f){
  if(!Object.hasOwn(boxes,f))return;
  if(folder===f&&!filter&&!query){
    if($("threads").scrollTop>0){$("threads").scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});return}
-   refresh();return;
+   refresh(false,onInbox());return;
  }
  switchView(f);
 }

@@ -126,14 +126,14 @@ test("installed shell only precaches anonymous public resources, and never an au
  const cache={match:async key=>memory.get(key)?.clone(),put:async(key,value)=>memory.set(key,value)};
  const fetch=async(path,opts)=>{
    calls.push(path);assert.equal(opts.credentials,"omit");
-   if(path==="/mail/shell?v=7")return new Response("public layout",{headers:{"x-sama-shell":"7","content-type":"text/html","content-security-policy":"default-src 'none'"}});
+   if(path==="/mail/shell?v=8")return new Response("public layout",{headers:{"x-sama-shell":"8","content-type":"text/html","content-security-policy":"default-src 'none'"}});
    return new Response("asset",{headers:{"content-type":"application/javascript"}});
  };
  vm.runInNewContext(readFileSync("public/mail/sw.js","utf8"),{self,URL,Response,fetch,caches:{open:async()=>cache}});
  let done;
  events.install({waitUntil:p=>{done=p}});await done;
  assert.equal(calls.includes("/mail"),false);assert.equal(calls.includes("/mail/api"),false);
- assert.equal(memory.has("/mail/client.js?v=7"),true);
+ assert.equal(memory.has("/mail/client.js?v=8"),true);
  events.fetch({request:{url:self.location.origin+"/mail",mode:"navigate",method:"GET"},respondWith:p=>{done=p}});
  assert.equal(await (await done).text(),"public layout");
  events.fetch({request:{url:self.location.origin+"/mail/api",mode:"cors",method:"POST"},respondWith:()=>assert.fail("API intercepted")});
@@ -196,4 +196,24 @@ test("an active IDLE connection refreshes a complete mailbox without a second NO
  assert.equal(result.events,0);
  assert.equal(result.samples.length,1);
  assert.deepEqual(latency([1010,302,506,722,399]),{n:5,median:506,p95:1010,max:1010,under1000:4});
+});
+
+test("dedicated IDLE wakes an independent read-only connection and closes on exit",async()=>{
+ const make=()=>Object.assign(new EventEmitter(),{mailbox:{exists:1,uidValidity:31n},
+   capabilities:new Map([["IDLE",true]]),usable:true,close(){this.usable=false},
+   getMailboxLock:async(_path,options)=>{assert.ok(options.readOnly);return {release(){}}}
+ });
+ const main=make(),listener=make();
+ let events=0;
+ main.fetchAll=async()=>Array.from({length:main.mailbox.exists},(_,i)=>({uid:i+1,flags:new Set()}));
+ main.noop=async()=>{main.mailbox.exists=listener.mailbox.exists};
+ listener.idle=async()=>{
+   listener.idling=true;
+   setImmediate(()=>{listener.mailbox.exists=2;listener.emit("exists",{count:2,prevCount:1})});
+   return new Promise(()=>{});
+ };
+ const result=await follow(main,Date.now()+2000,async()=>true,async(_c,page)=>{
+   events++;assert.equal(page.items[0].id,"31-2");main.close();return true;
+ },{items:[{id:"31-1"}]},1000,run=>run(listener));
+ assert.equal(events,1);assert.equal(result.saved,2);assert.equal(listener.usable,false);
 });
