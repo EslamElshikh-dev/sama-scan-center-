@@ -167,6 +167,10 @@ test("fetch only requested IMAP sections, prefer Arabic plain text, validate ide
    },async messageFlagsAdd(){seen++}
  };
  const req={action:"read",id:"9-5",folder:"inbox",parts:true};
+ // A single-message fallback racing read-ahead must not change the flag.
+ const peek=await operate(c,{...req,peek:true});
+ assert.equal(peek.changed,false);assert.equal(seen,0);
+ assert.equal(peek.message.text.trim(),"صباح الخير");
  const {message}=await operate(c,req);
  assert.equal(downloads,0);assert.equal(seen,1);
  assert.equal(message.text.trim(),"صباح الخير");assert.equal(message.mid,"<a@b.test>");
