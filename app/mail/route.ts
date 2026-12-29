@@ -10,7 +10,7 @@ const html = `<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="سما ميل">
 <meta name="mobile-web-app-capable" content="yes">
-<script defer fetchpriority="high" src="/mail/client.js?v=6"></script>
+<script defer fetchpriority="high" src="/mail/client.js?v=7"></script>
 <link rel="icon" href="/mail/icon-96.png"><link rel="apple-touch-icon" href="/mail/icon-192.png">
 <link rel="manifest" href="/mail/app.webmanifest">
 <link rel="preload" href="/mail/SansArabic-Regular.woff2" as="font" type="font/woff2" crossorigin>

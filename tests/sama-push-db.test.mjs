@@ -37,6 +37,16 @@ test('notifications require a live binding, scoped subscriptions, leases, and co
   assert.equal((await push("complete",null,{...job,outcome:"ok",next:23})).ok,true);
   assert.equal((await push("confirm",null,job)).ok,false);
   assert.equal((await db.query("select next_uid from samascan_auth.mail_devices")).rows[0].next_uid,23);
+  const arrival={arrival:a.address,epoch:300,uid:23};
+  assert.equal((await push("poll")).jobs.length,0);
+  for(const data of [{...arrival,uid:22},{...arrival,epoch:301},{...arrival,arrival:"other@example.org"}])
+    assert.equal((await push("poll",null,data)).jobs.length,0);
+  const [wake]=(await push("poll",null,arrival)).jobs;
+  assert.equal(wake.next,23);
+  assert.equal((await push("poll",null,arrival)).jobs.length,0);
+  assert.equal((await push("confirm",null,wake)).ok,true);
+  await push("complete",null,{...wake,outcome:"retry"});
+  assert.equal((await push("poll",null,arrival)).jobs.length,0);
   await push("disable",a.ticket);
   assert.equal((await push("status",a.ticket,reg)).enabled,false);
   await push("register",a.ticket,reg);
