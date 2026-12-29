@@ -188,7 +188,7 @@ function keepView(key,value){
 }
 // Read-ahead belongs to the current visible tab only. Never put message
 // bodies in local storage, the background worker, or a server-side cache.
-const texts=new Map(),preparing=new Set(),seenWrites=new Map();
+const texts=new Map(),preparing=new Map(),seenWrites=new Map();
 let textEpoch=0,prepareTimer,testStarted=null,measurements=0;
 const textKey=(box,id)=>JSON.stringify([user.scope,box,id]);
 function clearTexts(){
@@ -220,9 +220,10 @@ function readAhead(index=null){
    }
    const ids=items.slice(start,start+6).filter(m=>!readyText(box,m.id)).map(m=>m.id);
    if(!ids.length)return;
-   preparing.add(box);
+   const request=api("prepare",{folder:box,ids});
+   preparing.set(box,{ids,request});
    try{
-     const r=await api("prepare",{folder:box,ids});
+     const r=await request;
      if(!current(scope)||epoch!==textEpoch||document.hidden)return;
      for(const m of r.messages||[])if(ids.includes(m.id))rememberText(box,m);
    }catch{/* An explicit open always has a direct fallback. */}
@@ -527,11 +528,23 @@ async function openRow(i){
    popup("رسالة في الصادر",`<p>${esc(q.status)}</p><button class="choice" data-c="editFailed" data-id="${i}">مراجعة الرسالة</button><button class="choice danger" data-c="remove" data-id="${i}">إزالة من الصادر</button>`);return;
  }
  const item=items[i];if(!item)return;
- const id=++lastRead,prepared=readyText(folder,item.id),epoch=textEpoch;
+ const id=++lastRead,epoch=textEpoch,loadingText=preparing.get(folder);
+ let prepared=readyText(folder,item.id);
  selected=null;readingIndex=i;msg("");navigate();
  page("opening",`<div class="reader">${head(boxes[folder][0],steps(i))}<div class="reading"><h1 dir="auto">${esc(item.subject||"بدون موضوع")}</h1><div id="wait">${skeleton(2)}</div></div></div>`);
  const ver=version;
  try{
+   // Join the visible tab's ongoing PEEK for this exact UID. A stalled
+   // batch cannot prevent a direct read. Revalidate before showing text.
+   if(!prepared&&loadingText?.ids.includes(item.id)){
+     let limit;
+     try{
+       await Promise.race([loadingText.request.catch(()=>{}),new Promise(resolve=>{limit=setTimeout(resolve,3500)})]);
+     }finally{clearTimeout(limit)}
+     if(id!==lastRead||version!==ver||!user)return;
+     if(epoch!==textEpoch||document.hidden)throw Error("offline");
+     prepared=readyText(folder,item.id);
+   }
    if(prepared){
      // Server-side revocation or an account change must also block a warm read.
      const scope=user.scope;
