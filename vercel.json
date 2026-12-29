@@ -5,6 +5,10 @@
       "review/samascan-conversion-measurement": false
     }
   },
+  "functions": {
+    "app/mail/api/route.ts": { "regions": ["fra1"] },
+    "app/mail/notify/route.ts": { "regions": ["fra1"] }
+  },
   "crons": [
     {
       "path": "/mail/notify",
