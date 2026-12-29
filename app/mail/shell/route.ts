@@ -7,6 +7,6 @@ export const dynamic = "force-static";
 export function GET() {
   const shell = publicLayout();
   shell.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-  shell.headers.set("X-Sama-Shell", "9");
+  shell.headers.set("X-Sama-Shell", "10");
   return shell;
 }

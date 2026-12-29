@@ -7,9 +7,14 @@
   },
   "functions": {
     "app/mail/api/route.ts": { "regions": ["fra1"] },
+    "app/mail/dispatch/route.ts": { "regions": ["fra1"] },
     "app/mail/notify/route.ts": { "regions": ["fra1"] }
   },
   "crons": [
+    {
+      "path": "/mail/dispatch",
+      "schedule": "* * * * *"
+    },
     {
       "path": "/mail/notify",
       "schedule": "* * * * *"

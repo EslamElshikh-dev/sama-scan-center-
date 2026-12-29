@@ -28,3 +28,18 @@ async function check() {
 if (process.env.VERCEL_ENV==="production" && Date.now()<Number(process.env.SAMA_MAIL_CHECK_UNTIL)) {
   try { await check(); } catch { console.warn("Sama Mail readiness unavailable"); }
 }
+
+// Provision the encrypted queue before exposing scheduling to users. This
+// check cannot submit mail: only an empty manifest and random probe bytes.
+if(process.env.VERCEL_ENV==="production"&&process.env.SAMA_MAIL_CONFIG){
+  try{
+    const {initializeOutbox}=await import("../lib/sama-mail/outbox-store.mjs");
+    if(!(process.env.CRON_SECRET?.length>=24)||!process.env.BLOB_READ_WRITE_TOKEN)throw Error("environment");
+    await initializeOutbox(JSON.parse(process.env.SAMA_MAIL_CONFIG));
+    console.log("Sama Mail outbox ready: private origin and conditional writes verified");
+  }catch(e){
+    const code=["environment","write","stale","origin","manifest","read"].includes(e?.message)?e.message:"storage";
+    console.error("Sama Mail outbox check failed",code);
+    process.exitCode=1;
+  }
+}

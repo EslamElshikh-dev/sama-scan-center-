@@ -15,7 +15,7 @@
     "test:release": "node --test tests/release-flow.test.mjs",
     "test:browser": "node --test --test-concurrency=1 tests/release-browser.test.mjs tests/crm-workspace-refresh.test.mjs tests/live-comms-browser.test.mjs tests/sama-mail-browser.test.mjs",
     "test:crm-refresh": "node --test tests/crm-workspace-refresh.test.mjs",
-    "test:crm": "node --test tests/sama-push.test.mjs tests/sama-push-db.test.mjs tests/sama-mail-db.test.mjs tests/sama-mail.test.mjs tests/attribution.test.mjs tests/contact-conversion-purpose.test.mjs tests/contact-event-delivery.test.mjs tests/contact-events-gateway.test.mjs tests/crm-postgres.test.mjs tests/crm-gateway.test.mjs tests/dashboard-session.test.mjs tests/booking-gateway.test.mjs tests/followup-time.test.mjs tests/outcome-export.test.mjs tests/gbp-daily-import.test.mjs tests/gbp-google-sync.test.mjs tests/live-comms-gateway.test.mjs",
+    "test:crm": "node --test tests/sama-push.test.mjs tests/sama-push-db.test.mjs tests/sama-mail-db.test.mjs tests/sama-mail.test.mjs tests/sama-outbox-store.test.mjs tests/sama-outbox.test.mjs tests/attribution.test.mjs tests/contact-conversion-purpose.test.mjs tests/contact-event-delivery.test.mjs tests/contact-events-gateway.test.mjs tests/crm-postgres.test.mjs tests/crm-gateway.test.mjs tests/dashboard-session.test.mjs tests/booking-gateway.test.mjs tests/followup-time.test.mjs tests/outcome-export.test.mjs tests/gbp-daily-import.test.mjs tests/gbp-google-sync.test.mjs tests/live-comms-gateway.test.mjs",
     "postbuild": "node scripts/mail-readiness.mjs"
   },
   "dependencies": {

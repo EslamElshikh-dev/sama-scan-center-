@@ -264,3 +264,61 @@ body:has(#arrival:not([hidden])) #toast{bottom:calc(150px + var(--bottom))}
  @keyframes breathe{to{opacity:.42}}
  @keyframes rise{from{opacity:.55;transform:translateY(5px)}}
 }
+
+/* Composition and scheduled delivery */
+.calendarlink,.jobTime,.jobActions,.times,.formatrow,.palette{display:flex;align-items:center;gap:7px}
+.calendarlink{font-weight:700;font-size:13px;min-height:35px;color:var(--teal);padding:3px 10px;border-radius:13px;background:var(--tint);white-space:nowrap}
+.titlemail:has(.calendarlink) #sync{max-width:125px;white-space:normal;text-align:center}
+.titlemail h1{white-space:nowrap}
+.formatbar{flex:none;margin:12px 0 0;background:var(--wash);border:1px solid var(--border);border-radius:15px;padding:5px;color:var(--strong);position:sticky;top:0;z-index:1}
+.formatrow,.palette{justify-content:space-between;gap:3px}
+.formatrow+.formatrow,.palette{border-top:1px solid var(--border);margin-top:4px;padding-top:4px}
+.formatrow button,.formatrow select{min-height:38px;height:38px;flex:1;color:inherit;font:17px Arial,sans-serif;border-radius:9px;direction:ltr;min-width:0;white-space:nowrap}
+.formatrow select{flex:0 1 31%;background:var(--panel);border:1px solid var(--border);font:14px var(--ar);padding-inline:3px}
+.formatrow select[data-format=fontSize]{flex:0 0 51px}
+.formatrow button[aria-pressed=true],.formatrow button:active{color:white;background:var(--teal)}
+.formatrow .ink{border-bottom:3px solid #006f7e;font-weight:600}
+.palette button{min-height:29px;width:10%;border-radius:9px;border:1px solid var(--border)}
+#editor{padding:15px 1px 30px;min-height:150px;flex:1;font:16px/1.9 var(--ar);outline:0;overflow-wrap:anywhere;white-space:pre-wrap;caret-color:var(--teal)}
+#editor:empty:before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
+#editor :is(ul,ol),.paper :is(ul,ol){margin:0;padding-inline-start:26px}
+#editor font[size="1"],.paper font[size="1"]{font-size:11px}
+#editor font[size="2"],.paper font[size="2"]{font-size:13px}
+#editor font[size="3"],.paper font[size="3"]{font-size:16px}
+#editor font[size="4"],.paper font[size="4"]{font-size:18px}
+#editor font[size="5"],.paper font[size="5"]{font-size:24px}
+#editor font[size="6"],.paper font[size="6"]{font-size:32px}
+#editor font[size="7"],.paper font[size="7"]{font-size:40px}
+.night #editor font[color],.night .paper font[color]{background:#fff;border-radius:2px}
+footer.composeActions{gap:8px;padding-inline:var(--gutter)}
+footer.composeActions button{font-size:15px;gap:6px;white-space:nowrap}
+footer.composeActions [data-c=save]{flex:1.28}
+#scheduleForm label{display:block;margin:16px 0 6px;font-weight:700}
+#scheduleTime{min-height:51px;width:100%;max-width:100%;border-radius:12px;background:var(--wash);border:1px solid var(--border);color:var(--strong);padding:7px 12px;font:16px var(--ar)}
+.night #scheduleTime{color-scheme:dark}
+#scheduleForm .notice{min-height:18px}
+#scheduleForm p,.jobCaption,.job p{font-size:14px;color:var(--muted)}
+.scheduleNote{padding:10px;margin-top:10px;background:var(--tint);color:var(--teal);font-size:14px;border-radius:12px}
+.jobCaption{padding:11px var(--gutter)}
+.job{padding:16px var(--gutter);border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.jobTime{font-size:14px;font-weight:700;color:var(--teal)}
+.job h3{font-size:17px;line-height:1.65;margin:8px 0 0}
+.job bdi{font-size:14px}
+.jobActions{margin-top:12px;flex-wrap:wrap}
+.jobActions .pill{color:var(--teal);background:var(--tint);border-color:transparent}
+.jobActions .danger{color:#ab3838;background:#ffefec}
+@media(max-width:440px){
+ .titlemail:has(.calendarlink) #sync:not([data-state="busy"]):not([data-state="retry"]):not([data-state="offline"]){display:none}
+ .titlemail:has(.calendarlink) #sync{max-width:57px}
+ .titlemail h1{font-size:19px}
+ footer.composeActions{padding-inline:11px}
+ footer.composeActions button{font-size:14px!important}
+}
+@media(max-width:364px){
+ .calendarlink{padding-inline:7px;gap:3px;font-size:12px}
+ .titlemail h1{font-size:17px}
+ .formatrow button{font-size:15px}
+ .composeActions [data-c=save] svg,.titlemail:has(.calendarlink) #sync:before{display:none}
+ .formatrow select[data-format=fontSize]{flex-basis:43px}
+}
+@media(max-height:440px){.formatbar{position:static}.formatrow button,.formatrow select{height:32px;min-height:32px}}
