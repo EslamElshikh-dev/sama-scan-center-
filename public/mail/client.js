@@ -42,13 +42,14 @@ let user=null,folder="inbox",filter="",query="",items=[],before=null,selected=nu
 let queue=[],draft=null,lastRead=0,seq=0,returnScroll=0,loadedAt=0;
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+" م.ب":Math.max(1,Math.ceil(n/1024))+" ك.ب";
 const safeError=e=>Object.hasOwn(errors,e.message)?errors[e.message]:"تعذّرت العملية، حاول مرة أخرى.";
+const format={};
 function when(t,full=false){
  if(!t)return "";
  const d=new Date(t);
- if(full)return d.toLocaleString("ar-EG",{dateStyle:"medium",timeStyle:"short"});
- if(d.toDateString()===new Date().toDateString())return d.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
+ if(full)return (format.full??=new Intl.DateTimeFormat("ar-EG",{dateStyle:"medium",timeStyle:"short"})).format(d);
+ if(d.toDateString()===new Date().toDateString())return (format.time??=new Intl.DateTimeFormat("ar-EG",{hour:"numeric",minute:"2-digit"})).format(d);
  if(d.toDateString()===new Date(Date.now()-86400000).toDateString())return "أمس";
- return d.toLocaleDateString("ar-EG",{day:"numeric",month:"short"});
+ return (format.day??=new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"short"})).format(d);
 }
 function msg(note,persist=false){
  clearTimeout(timer);$("toast").textContent=note;$("toast").hidden=!note;
@@ -69,15 +70,36 @@ function reset(note=""){
  cover(false);
  clearTimeout(timeout);user=null;queue=[];selected=null;draft=null;folder="inbox";query="";filter="";items=[];before=null;seq++;lastRead++;msg("");login(note);
 }
+// The first line unlocks the authenticated UI. The second finishes the
+// inbox request. Read across UTF-8 and JSON chunk boundaries, including proxies
+// that buffer the whole response. Only the active page holds the result.
+async function startupData(response){
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let buffer="";
+ async function next(){
+   while(!buffer.includes("\n")){
+     const {done,value}=await reader.read();
+     if(done)throw Error("offline");
+     buffer+=decoder.decode(value,{stream:true});
+   }
+   const end=buffer.indexOf("\n"),line=buffer.slice(0,end);
+   buffer=buffer.slice(end+1);
+   return JSON.parse(line);
+ }
+ const first=await next();
+ first.inboxRequest=next().catch(()=>({ok:false,code:"offline"})).finally(()=>reader.releaseLock());
+ return first;
+}
 async function api(action,props={}){
  if(demo)return sample(action,props);
  const prior=user?.scope;
+ if(props.inbox&&(!window.ReadableStream||!window.TextDecoder||new URLSearchParams(location.search).has("write")))props.inbox=false;
  let r,data;
  try{
   r=await fetch("/mail/api",{method:"POST",credentials:"same-origin",cache:"no-store",
     headers:{"content-type":"application/json","x-sama-mail":"1"},
     body:JSON.stringify({action,scope:prior,...props}),signal:AbortSignal.timeout(63000)});
-  data=await r.json();
+  data=r.headers.get("content-type")?.includes("application/x-ndjson")?await startupData(r):await r.json();
  }catch{throw Error(action==="send"?"uncertain":"offline")}
  if(action!=="login"&&action!=="me"&&prior!==user?.scope)throw Error("different");
  if(!r.ok||!data.ok){
@@ -114,23 +136,31 @@ function login(note=""){
   btn.disabled=true;btn.textContent="لحظة من فضلك…";$("error").textContent="";
   try{
     if(change){await api("change",{password:pw});reset("تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.");return}
-    const r=await api("login",{name:p.get("name").trim(),password:pw,remember:p.get("remember")==="yes"});f.reset();sharedTabs?.postMessage({type:"in",scope:r.profile.scope});enter(r.profile);
+    const r=await api("login",{inbox:true,name:p.get("name").trim(),password:pw,remember:p.get("remember")==="yes"});f.reset();sharedTabs?.postMessage({type:"in",scope:r.profile.scope});enter(r.profile,r);
   }catch(e){if($("error"))$("error").textContent=safeError(e);btn.disabled=false;btn.textContent=change?"حفظ ومتابعة":"دخول"}
  };
 }
-function enter(p){
+function enter(p,start={}){
  user=p;clearTimeout(timeout);
  timeout=setTimeout(()=>reset("انتهت جلسة البريد. سجّل الدخول مجددًا."),Math.max(p.expires-Date.now(),0));
  if(p.mustChange){login();return}
- home();refresh();checkBell();
+ const snapshot=start.cached;
+ if(snapshot){
+   items=snapshot.items;before=snapshot.before;inboxCount=snapshot.unread;
+   loadedAt=Date.now()-snapshot.age;
+ }
+ if(document.hidden&&!demo)cover(true);
+ home();
+ if(snapshot)list();
+ refresh(false,!!snapshot,start.inboxRequest);checkBell();
  if(!demo&&new URLSearchParams(location.search).get("write")==="1"){history.replaceState(null,"","/mail");write()}
 }
-// Only the active tab holds list summaries. Bound the history and discard it on every identity change.
+// Browser-side summaries never leave tab memory. Clear on every identity change.
 const views=new Map(),loading=new Map(),flagging=new Set();
 let pendingNew=false,inboxCount=null,validation=0,receipt=0;
 const viewKey=()=>JSON.stringify([folder,query,filter]);
 const onInbox=()=>folder==="inbox"&&!query&&!filter;
-const digits=n=>Number(n).toLocaleString("ar-EG");
+const digits=n=>(format.numbers??=new Intl.NumberFormat("ar-EG")).format(n);
 function keepView(key,value){
  views.delete(key);views.set(key,value);
  if(views.size>9)views.delete(views.keys().next().value);
@@ -144,12 +174,18 @@ function invalidate(box){
  for(const [key,req] of loading)if(req.folder===box)loading.delete(key);
  if(folder===box)loadedAt=0;
 }
-function requestList(props){
+function requestList(props,initial){
  const key=JSON.stringify([user.scope,props]);
  const active=loading.get(key);
  if(active)return active.promise;
  const savedKey=viewKey(),scope=user.scope;
- const req={folder:props.folder,promise:api("list",props).then(r=>{
+ const task=initial?initial.then(r=>{
+  if(!current(scope))throw Error("different");
+  if(r.code==="credentials")reset("انتهت جلسة البريد. سجّل الدخول مجددًا.");
+  if(!r.ok)throw Error(r.code||"provider");
+  return r;
+ }):api("list",props);
+ const req={folder:props.folder,promise:task.then(r=>{
   // A slow first page may finish while a different folder is active.
   if(!props.before&&scope===user?.scope&&loading.get(key)===req&&savedKey!==viewKey()&&!views.has(savedKey)){
     keepView(savedKey,{folder:props.folder,items:r.items,before:r.before,unread:r.unread,scroll:0,loadedAt:Date.now(),scope});
@@ -260,7 +296,7 @@ function list(){
 function skeleton(n){
  return '<div class="skeleton" role="status" aria-label="جارٍ التحميل">'+'<div><i></i><span><b></b><b></b><b></b></span></div>'.repeat(n)+'</div>';
 }
-async function refresh(more=false,quiet=false){
+async function refresh(more=false,quiet=false,initial=null){
  const node=$("threads");if(!node||!user)return;
  if(folder==="outbox"){list();showStatus();return}
  if(more&&!before)return;
@@ -272,7 +308,7 @@ async function refresh(more=false,quiet=false){
  if(!keep)node.innerHTML=skeleton(5);
  if(more)node.querySelector('[data-c=more]')?.setAttribute("disabled","");
  try{
-   const r=await requestList({folder,query,filter,before:more?before:null});
+   const r=await requestList({folder,query,filter,before:more?before:null},initial);
    if(id!==seq||version!==ver)return;
    if(more&&items.length&&r.items.length&&r.items[0].id.split("-")[0]!==items[0].id.split("-")[0]){
      invalidate(folder);items=[];before=null;return refresh();
@@ -357,7 +393,7 @@ function renderMessage(m){
  ${[["من",m.from],["إلى",m.to],["نسخة",m.cc],["الرد على",m.reply]].filter(([,v])=>v?.length).map(([n,v])=>`<div>${n} <bdi dir="ltr">${esc(formatAddress(v))}</bdi></div>`).join("")}</details>
  <div class="paper" dir="auto">${esc(m.text||"هذه الرسالة بلا نص قابل للعرض.")}</div>
  ${m.shortened?"<p>تم اختصار النص لطوله.</p>":""}
- ${m.files.map(a=>`<button class="file" data-c="download" data-id="${a.index}">${icon("clip",21)}<bdi>${esc(a.name)}</bdi><small>${fmtSize(a.size)}</small>${icon("download",21)}</button>`).join("")}
+ ${m.files.map(a=>`<button class="file" data-c="download" data-id="${a.index}">${icon("clip",21)}<bdi>${esc(a.name)}</bdi><small>${a.approximate?"≈ ":""}${fmtSize(a.size)}</small>${icon("download",21)}</button>`).join("")}
  </div><footer>${folder==="drafts"?'<button class="main" data-c="edit">متابعة الكتابة</button>':
  `<button data-c="reply" class="main">${icon("reply")}رد</button><button data-c="forward" class="sec">${icon("send",21)}إعادة توجيه</button>`}</footer></div>`);
  starButton(m.starred);
@@ -384,7 +420,7 @@ async function openRow(i){
  page("opening",`<div class="reader">${head(boxes[folder][0],steps(i))}<div class="reading"><h1 dir="auto">${esc(item.subject||"بدون موضوع")}</h1><div id="wait">${skeleton(2)}</div></div></div>`);
  const ver=version;
  try{
-   const {message:m}=await api("read",{folder,id:item.id});
+   const {message:m}=await api("read",{folder,id:item.id,parts:true});
    if(id!==lastRead||version!==ver)return;
    if(item.unread&&folder==="inbox"&&inboxCount>0){inboxCount--;badge(inboxCount)}
    for(const [key,saved] of views)if(saved.folder===folder)views.delete(key);
@@ -439,9 +475,9 @@ async function flag(kind,index=readingIndex){
  }finally{if(scope===user?.scope)flagging.delete(key)}
 }
 async function retrieve(m,index){
- const ver=version;const f=await api("file",{folder:m.folder,id:m.id,index});
+ const ver=version;const f=await api("file",{folder:m.folder,id:m.id,index,part:m.files.find(f=>f.index===index)?.part});
  if(ver!==version)throw Error("different");
- return {data:f.file,name:f.name,size:Math.floor(f.file.length*3/4)};
+ return {data:f.file,name:f.name,size:Math.floor(f.file.length*3/4)-(f.file.endsWith("==")?2:f.file.endsWith("=")?1:0)};
 }
 async function download(index){
  const f=await retrieve(selected,index);
@@ -468,8 +504,8 @@ async function write(mode="new",failed=null){
    if(edit){d.draftId=m.id;d.text=m.text;if(m.shortened)throw Error("large_read")}
    if(forward)d.text="\n\n—— رسالة مُعاد توجيهها ——\nمن "+formatAddress(m.from)+"\n"+m.subject+"\n\n"+m.text;
    if(!answer&&m.files.length){
-     sizeOK(m.files);msg("جارٍ تحميل المرفقات…");
-     for(const f of m.files)d.files.push(await retrieve(m,f.index));msg("");
+     sizeOK(m.files.filter(f=>!f.approximate));if(m.files.length>5)throw Error("large");msg("جارٍ تحميل المرفقات…");
+     for(const f of m.files){d.files.push(await retrieve(m,f.index));sizeOK(d.files)}msg("");
    }
  }
  if(!user)return;
@@ -636,17 +672,19 @@ function cover(on,failed=false){
 async function recheck(){
  if(!user||demo||scene==="retryLogout")return;
  const run=++validation,scope=user.scope;
+ const update=scene==="list"&&!$("threads").scrollTop&&(pendingNew&&onInbox()||Date.now()-loadedAt>30000);
+ const inbox=update&&onInbox()&&!loading.size;
  cover(true);
  try{
-   const r=await api("me");
+   const r=await api("me",{inbox});
    if(scope!==user?.scope||validation!==run||document.hidden)return;
-   if(r.profile.scope!==scope||r.profile.mustChange!==user.mustChange){
+   if(r.profile.scope!==scope||r.profile.address!==user.address||r.profile.mustChange!==user.mustChange){
      reset("تغيّرت جلسة البريد. سجّل الدخول مجددًا.");return;
    }
    cover(false);
    if(user.mustChange)return;
-   if(scene==="list"&&!$("threads").scrollTop&&(pendingNew&&onInbox()||Date.now()-loadedAt>30000))refresh(false,true);
-   if(!bellBusy)checkBell();
+   if(update&&scene==="list"&&!$("threads").scrollTop)refresh(false,true,onInbox()?r.inboxRequest:null);
+   if(!bellBusy&&(Date.now()-bellChecked>90000||alertsAvailable()&&Notification.permission!==lastPermission))checkBell();
  }catch(e){
    if(scope===user?.scope&&validation===run&&!document.hidden){
      if(["credentials","unbound","different"].includes(e.message))reset("سجّل الدخول مجددًا.");
@@ -655,7 +693,7 @@ async function recheck(){
  }
 }
 window.addEventListener("pagehide",()=>{validation++;cover(true)});
-window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+window.addEventListener("pageshow",e=>{if(e.persisted){if(user&&!demo)recheck();else cover(false)}});
 window.addEventListener("beforeunload",e=>{if((scene==="compose"||queue.length)&&!demo){e.preventDefault();e.returnValue=""}});
 document.addEventListener("visibilitychange",()=>{
  if(!user||demo||scene==="retryLogout")return;
@@ -714,7 +752,7 @@ const iosPhone=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.plat
 const alertsAvailable=()=>!!(window.isSecureContext&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window&&"caches" in window);
 const sharedTabs=!demo&&"BroadcastChannel" in window?new BroadcastChannel("sama-mail-sessions"):null;
 const pushCache="sama-mail-device-v2",pushSlot="/mail/.notification-binding";
-let bellOn=false,alertHidden=false,bellBusy=false,swReady=null,watchId=0;
+let bellOn=false,alertHidden=false,bellBusy=false,swReady=null,watchId=0,bellChecked=0,lastPermission="";
 const sw=()=>Promise.race([swReady||Promise.reject(Error("unavailable")),new Promise((_,reject)=>setTimeout(()=>reject(Error("unavailable")),10000))]);
 const current=scope=>!!scope&&scope===user?.scope&&!demo;
 async function binding(){
@@ -750,18 +788,19 @@ function showBell(){
 async function checkBell(){
  const scope=user?.scope;if(!current(scope)||user.mustChange||!alertsAvailable()||bellBusy||!user.pushKey)return;
  const run=++watchId;
+ lastPermission=Notification.permission;
  try{
   const prev=await binding();if(!current(scope)||run!==watchId)return;
   if(prev&&prev.scope!==scope){await forgetDevice(prev.scope,true);if(!current(scope)||run!==watchId)return}
   if(Notification.permission!=="granted"){
    if(prev?.scope===scope){await api("pushDisable");await forgetDevice(scope,true)}
-   if(current(scope)&&run===watchId){bellOn=false;showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel()}return;
+   if(current(scope)&&run===watchId){bellChecked=Date.now();bellOn=false;showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel()}return;
   }
   const reg=await sw(),sub=await reg.pushManager.getSubscription();
   if(!current(scope)||run!==watchId)return;
   const enabled=sub&&(await api("pushStatus",{endpoint:sub.endpoint})).enabled;
   if(!current(scope)||run!==watchId)return;
-  bellOn=!!enabled;
+  bellChecked=Date.now();bellOn=!!enabled;
   if(bellOn){
    await (await caches.open(pushCache)).put(pushSlot,Response.json({scope,expires:user.expires}));
    if(inboxCount!==null)badge(inboxCount);
@@ -828,7 +867,7 @@ async function pushAction(action){
     await api("pushTest",{endpoint:sub.endpoint});
     note=receipt>=started?"أكّد جهازك استلام إشعار الاختبار.":"أُرسل إشعار الاختبار. بانتظار تأكيد الجهاز. إذا لم يظهر، راجع الأذونات ووضع التركيز.";
   }
-  sharedTabs?.postMessage({type:"bell",scope});
+  if(current(scope)){bellChecked=Date.now();lastPermission=Notification.permission;sharedTabs?.postMessage({type:"bell",scope})}
  }catch(e){
   if(e.message==="subscription_expired"&&current(scope)){bellOn=false;await forgetDevice(scope,true).catch(()=>{})}
   note=Object.hasOwn(errors,e.message)?safeError(e):"تعذّر إتمام الخطوة. افتح سما ميل من متصفح الجهاز وتحقّق من أذونات الإشعارات.";
@@ -838,7 +877,10 @@ async function pushAction(action){
  }
 }
 if(sharedTabs)sharedTabs.onmessage=e=>{
- if(!user)return;
+ if(!user){
+  if(!scene&&["out","in"].includes(e.data?.type))reset("تغيّرت جلسة البريد في نافذة أخرى.");
+  return;
+ }
  if(e.data?.type==="out"&&current(e.data.scope)||e.data?.type==="in"&&!current(e.data.scope))reset("تغيّرت جلسة البريد في نافذة أخرى.");
  if(e.data?.type==="bell"&&current(e.data.scope))checkBell();
 };
@@ -866,7 +908,7 @@ function release(){
  const scope=user?.scope;
  validation++;views.clear();loading.clear();flagging.clear();
  loadedAt=returnScroll=readingScroll=receipt=0;pendingNew=false;inboxCount=null;
- bellOn=false;alertHidden=false;watchId++;
+ bellOn=false;alertHidden=false;bellChecked=0;watchId++;
  if(scope&&!demo)forgetDevice(scope).catch(()=>{});
 }
 function shareInstall(){
@@ -882,6 +924,9 @@ async function boot(){
   swReady.catch(()=>{});
  }
  if(demo)return enter({display:"حساب تجريبي",address:"mail@example.com",scope:"demo",expires:Date.now()+3600000});
- try{enter((await api("me")).profile)}catch(e){login(e.message==="credentials"?"":safeError(e))}
+ try{
+  const start=await api("me",{inbox:true});
+  if(!scene)enter(start.profile,start);
+ }catch(e){if(!scene)login(e.message==="credentials"?"":safeError(e))}
 }
 boot();
