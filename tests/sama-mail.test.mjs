@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { EventEmitter } from 'node:events';
+import { connectionPool } from '../lib/sama-mail/connections.mjs';
 import assert from 'node:assert/strict';
 import { handle } from '../lib/sama-mail/gateway.mjs';
 import { compose,mailbox,listPage } from '../lib/sama-mail/provider.mjs';
@@ -67,4 +69,118 @@ test("first IMAP page is bounded, with UID cursor, search, and a deleted-message
  await listPage(c,{...b,filter:"unread",query:"agenda"},"INBOX",19);assert.equal(calls.at(-2).seen,false);assert.equal(calls.at(-2).or[0].subject,"agenda");
  c.mailbox.exists=0;
  assert.deepEqual((await listPage(c,b,"INBOX",19)).items,[]);
+});
+
+test("startup streams only a verified profile, then its inbox with no additional auth call",async()=>{
+ let release,executed=0,checks=0;
+ const pending=new Promise(resolve=>{release=resolve});
+ const auth=async()=>{checks++;return profile};
+ const accept=req=>{req.headers.set("accept","application/x-ndjson");return req};
+ const run=async(person,b)=>{
+   executed++;
+   assert.equal(person.address,profile.address);
+   assert.equal(person.secret,"temporary-1");
+   assert.deepEqual(b,{action:"list",folder:"inbox",filter:"",query:"",before:null});
+   await pending;
+   return {items:[{id:"1-1"}],before:null,unread:1};
+ };
+ const req=accept(request({action:"login",preload:"inbox",folder:"sent",address:"two@example.org",name:"first",password:"test-credentials"}));
+ const res=await handle(req,config,auth,run);
+ assert.match(res.headers.get("cache-control"),/no-store/);
+ assert.match(res.headers.get("content-type"),/x-ndjson/);
+ const cookie=res.headers.get("set-cookie");
+ assert.match(cookie,/HttpOnly; Secure; SameSite=Strict/);
+ const reader=res.body.getReader(),decode=new TextDecoder();
+ const first=decode.decode((await reader.read()).value);
+ const {scope,address}=JSON.parse(first).profile;
+ assert.equal(address,profile.address);
+ assert.doesNotMatch(first,/temporary|secret|ticket/);
+ release();
+ assert.deepEqual(JSON.parse(decode.decode((await reader.read()).value)),{ok:true,items:[{id:"1-1"}],before:null,unread:1});
+ assert.equal((await reader.read()).done,true);assert.equal(checks,1);
+ const me={action:"me",preload:"inbox"};
+ for(const r of [
+  await handle(accept(request(me)),config,auth,run),
+  await handle(accept(request(me,cookie)),config,async()=>({...profile,mustChange:true}),run),
+  await handle(accept(request({...me,scope:"other"},cookie)),config,auth,run),
+  await handle(request(me,cookie),config,auth,run)
+ ])assert.match(r.headers.get("content-type"),/application\/json/);
+ assert.equal(executed,1);
+ const resumed=await handle(accept(request({...me,scope},cookie)),config,auth,async()=>{throw new Error("private details")});
+ const result=(await resumed.text()).trim().split("\n").map(line=>JSON.parse(line));
+ assert.equal(result[0].profile.scope,scope);
+ assert.deepEqual(result[1],{ok:false,code:"provider"});
+});
+
+function fakePool(){
+ let now=0;
+ const clients=[];
+ const pool=connectionPool(()=>{
+   const c=Object.assign(new EventEmitter(),{
+     async connect(){this.usable=true},
+     close(){this.usable=false;this.emit("close")}
+   });
+   clients.push(c);
+   return c;
+ },()=>now);
+ const person={address:profile.address,secret:"one",scope:"a",expires:100000};
+ return {pool,clients,person,tick:n=>{now+=n}};
+}
+test("IMAP reuse is bounded by session, credentials, time and exclusive ownership",async()=>{
+ const {pool,clients,person,tick}=fakePool(),run=(p=person)=>pool.use(p,c=>c);
+ const first=await run();
+ assert.equal(await run(),first);
+ const other=await run({...person,scope:"b"});
+ assert.notEqual(other,first);
+ await pool.use(person,async active=>{
+   assert.equal(active,first);
+   const nested=await run();
+   assert.notEqual(nested,active);assert.equal(nested.usable,false);
+ });
+ const changed=await run({...person,secret:"two"});
+ assert.equal(first.usable,false);assert.notEqual(changed,first);
+ const switched=await run({...person,address:"two@example.org",secret:"two"});
+ assert.equal(changed.usable,false);
+ pool.forget(person.scope);
+ assert.equal(switched.usable,false);
+ tick(16000);
+ await run();
+ assert.equal(other.usable,false);
+ assert.equal((await run({...person,scope:null})).usable,false);
+ for(let i=0;i<10;i++)await run({...person,scope:"s"+i});
+ assert.equal(clients.filter(c=>c.usable).length,4);
+ tick(100000);
+ assert.equal((await run({...person,scope:"expired"})).usable,false);
+ for(let i=0;i<10;i++)pool.forget("s"+i);
+ pool.forget(person.scope);
+ assert.ok(clients.every(c=>!c.usable));
+});
+test("only a disconnected, reused read retries once and never after session removal",async()=>{
+ const {pool,person}=fakePool();
+ const noop=()=>{};
+ await pool.use(person,noop);
+ let calls=0;
+ const read=c=>{
+   if(++calls===1){c.close();throw Error("disconnected")}
+   return true;
+ };
+ assert.equal(await pool.use(person,read,()=>true),true);assert.equal(calls,2);
+ for(const revoke of [true,false]){
+   await pool.use(person,noop);
+   calls=0;
+   await assert.rejects(pool.use(person,c=>{
+     calls++;
+     if(revoke)pool.forget(person.scope);
+     c.close();throw Error("lost");
+   },()=>revoke),/lost/);
+   assert.equal(calls,1);
+ }
+});
+test("a complete small inbox counts unread directly, filtered pages still request the total",async()=>{
+ let status=0;
+ const c={mailbox:{exists:2},status:async()=>{status++;return {unseen:4}},search:async()=>[1,2],
+   fetchAll:async()=>[{uid:2,size:24,flags:new Set(["\\Seen"])},{uid:1,size:9,flags:new Set()}]};
+ const b={folder:"inbox"};
+ assert.equal((await listPage(c,b,"INBOX",11)).unread,1);assert.equal(status,0);
+ assert.equal((await listPage(c,{...b,query:"x"},"INBOX",11)).unread,4);assert.equal(status,1);
 });

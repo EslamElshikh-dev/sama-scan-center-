@@ -16,6 +16,11 @@ async function check() {
     return r;
   }));
   const aggregate=["imap","folders","smtp","cursor"].map(k=>k+"="+results.filter(r=>r[k]).length+"/"+results.length);
+  const paired=results.filter(r=>r.imap&&r.reused);
+  if(paired.length){
+    const mean=k=>Math.round(paired.reduce((sum,r)=>sum+r[k],0)/paired.length);
+    console.log("Sama Mail IMAP status", "reused="+paired.length+"/"+results.length,"first_ms="+mean("firstMs"),"repeat_ms="+mean("repeatMs"));
+  }
   const rpc=await authorize(config,{op:"notify",task:"health"}).then(r=>r.ok).catch(()=>false);
   let canSign=false;
   if(key){

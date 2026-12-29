@@ -11,12 +11,12 @@ const html = `<!doctype html>
 <meta name="apple-mobile-web-app-title" content="سما ميل">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="/mail/icon-96.png"><link rel="apple-touch-icon" href="/mail/icon-192.png">
+<script defer fetchpriority="high" src="/mail/client.js?v=5"></script>
 <link rel="manifest" href="/mail/app.webmanifest">
 <link rel="preload" href="/mail/SansArabic-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/mail/KufiArabic-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/mail/style.css?v=4">
 <link rel="stylesheet" href="/mail/credit.css?v=4">
-<script defer src="/mail/client.js?v=4"></script>
 </head><body>
 <div id="app"><div class="startup"><img src="/mail/icon-192.png" width="104" height="104" alt=""><h1>سما ميل</h1><noscript>فعّل جافاسكربت لفتح بريدك.</noscript></div></div>
 <div role="status" aria-live="polite" id="toast" hidden></div>

@@ -1,7 +1,7 @@
 // A release-specific allowlist for UI assets. Never persist mail, HTML, API or attachment responses.
 const storeName="sama-mail-device-v2",marker="/mail/.notification-binding";
-const ui="sama-mail-ui-v4";
-const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=4","/mail/install.css?v=3",
+const ui="sama-mail-ui-v5";
+const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=5","/mail/install.css?v=3",
  "/mail/credit.css?v=4","/mail/es-mark.webp",
  "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2",
  "/mail/icon-192.png","/mail/icon-96.png","/sama-scan-icon.png"]);
@@ -16,18 +16,20 @@ self.addEventListener("activate",event=>event.waitUntil((async()=>{
 async function asset(request){
  const cache=await caches.open(ui).catch(()=>null);
  const hit=await cache?.match(request).catch(()=>null);
- if(hit)return hit;
+ if(hit)return {response:hit};
  const res=await fetch(request);
  if(cache&&res.ok&&!res.redirected&&/^(?:image\/(?:png|webp)|font\/woff2|(?:text|application)\/(?:css|javascript))\b/i.test(res.headers.get("content-type")||"")){
-  await cache.put(request,res.clone()).catch(()=>{});
+  return {response:res,save:cache.put(request,res.clone()).catch(()=>{})};
  }
- return res;
+ return {response:res};
 }
 self.addEventListener("fetch",event=>{
  const url=new URL(event.request.url);
  if(url.origin!==self.location.origin||event.request.method!=="GET")return;
  if(assets.has(url.pathname+url.search)&&event.request.mode!=="navigate"){
-   event.respondWith(asset(event.request));return;
+   const task=asset(event.request);
+   event.waitUntil(task.then(asset=>asset.save,()=>{}));
+   event.respondWith(task.then(asset=>asset.response));return;
  }
  if(event.request.mode!=="navigate"||url.origin!==self.location.origin||!["/mail","/mail/install"].includes(url.pathname))return;
  event.respondWith(fetch(event.request).catch(()=>new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سما ميل</title><body style="font:18px/1.8 system-ui;background:#e9f8f9;color:#0c3749;display:grid;place-content:center;min-height:90vh;text-align:center"><main><h1>سما ميل</h1><p>أنت غير متصل بالإنترنت.<br>أعد الاتصال لفتح بريدك.</p><a href="/mail" style="display:inline-block;padding:9px 26px;background:#007582;border-radius:16px;color:white;text-decoration:none">حاول مجددًا</a></main></body></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})));
