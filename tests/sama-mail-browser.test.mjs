@@ -26,7 +26,10 @@ test('Sama Mail paints monitored rows and prepared text, verifies every open and
       const flags=[],misses=[],metrics=[],errors=[];
       const auth=async()=>{await delay(350);return active?profile:{ok:false,code:'credentials'}};
       const execute=async(_person,b)=>{
-        if(b.action==='prepare')return {messages:seed(b.folder).items.map(m=>({...m,text:'Prepared '+m.subject,files:[]}))};
+        if(b.action==='prepare'){
+          if(b.folder==='inbox')await delay(1100);
+          return {messages:seed(b.folder).items.map(m=>({...m,text:'Prepared '+m.subject,files:[]}))};
+        }
         if(b.action==='flag'){flags.push([b.id,b.kind,b.value]);return {}}
         misses.push(b.action);
         throw Error('unexpected provider request');
@@ -52,7 +55,13 @@ test('Sama Mail paints monitored rows and prepared text, verifies every open and
       const sync=action('measure','sync'),prepared=action('prepare');
       await page.goto(fixture.url+'/mail');
       await page.getByText('inbox 2',{exact:true}).waitFor();
-      await Promise.all([sync,prepared]);
+      await sync;
+      const joining=action('measure','read');
+      await page.locator('.openrow').first().click();
+      await Promise.all([prepared,joining]);
+      await page.getByText('Prepared inbox 2',{exact:true}).waitFor();
+      assert.deepEqual(misses,[]);
+      await page.locator('[data-c="back"]').click();
       assert.deepEqual(flags,[]);
       for(const folder of ['sent','drafts','inbox']){
         const done=action('measure','folder');
@@ -71,7 +80,7 @@ test('Sama Mail paints monitored rows and prepared text, verifies every open and
       }
       assert.deepEqual(flags,[['9-1','unread',false]]);
       assert.deepEqual(misses,[]);
-      assert.deepEqual(metrics.map(([k,,hit])=>[k,hit]),['sync','folder','folder','folder','read','read'].map(k=>[k,true]));
+      assert.deepEqual(metrics.map(([k,,hit])=>[k,hit]),['sync','read','folder','folder','folder','read','read'].map(k=>[k,true]));
       t.diagnostic('Mail fixture 350ms verification, action-to-paint ms '+JSON.stringify(metrics));
       active=false;
       await page.locator('.openrow').first().click();
