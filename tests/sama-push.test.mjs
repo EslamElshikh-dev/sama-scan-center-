@@ -140,7 +140,7 @@ test("installed shell only precaches anonymous public resources, and never an au
 });
 
 import {EventEmitter} from "node:events";
-import {follow} from "../lib/sama-mail/watch.mjs";
+import {follow,latency} from "../lib/sama-mail/watch.mjs";
 import {arrivalState} from "../lib/sama-mail/push.mjs";
 test("IDLE wakes immediately, uses only read-only metadata, checks consent, and closes",async()=>{
  const c=new EventEmitter(),sent=[],events=[];
@@ -178,4 +178,22 @@ test("a server without IDLE still discovers mail with a bounded NOOP fallback",a
  });
  const result=await follow(c,Date.now()+1000,async()=>true,async()=>{count++;c.close();return true},null,10);
  assert.equal(count,1);assert.equal(result.idle,false);
+});
+
+test("an active IDLE connection refreshes a complete mailbox without a second NOOP",async()=>{
+ const c=new EventEmitter();
+ let checks=0;
+ Object.assign(c,{mailbox:{exists:1,uidValidity:3n},capabilities:new Map([["IDLE",true]]),usable:true,
+   getMailboxLock:async()=>({release(){}}),idle:async()=>{c.idling=true},
+   noop:async()=>assert.fail("redundant NOOP"),close(){this.usable=false},
+   fetchAll:async()=>{c.idling=false;return [{uid:2,flags:new Set()}]}
+ });
+ const result=await follow(c,Date.now()+2000,async()=>{
+   if(++checks===2)c.close();
+   return true;
+ },async()=>assert.fail("unchanged UID"),{items:[{id:"3-2"}]},10);
+ assert.equal(result.saved,2);
+ assert.equal(result.events,0);
+ assert.equal(result.samples.length,1);
+ assert.deepEqual(latency([1010,302,506,722,399]),{n:5,median:506,p95:1010,max:1010,under1000:4});
 });
