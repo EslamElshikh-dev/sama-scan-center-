@@ -94,12 +94,15 @@ async function api(action,props={}){
  if(demo)return sample(action,props);
  const prior=user?.scope;
  if(props.inbox&&(!window.ReadableStream||!window.TextDecoder||new URLSearchParams(location.search).has("write")))props.inbox=false;
+ const started=performance.now();
  let r,data;
  try{
   r=await fetch("/mail/api",{method:"POST",credentials:"same-origin",cache:"no-store",
     headers:{"content-type":"application/json","x-sama-mail":"1"},
     body:JSON.stringify({action,scope:prior,...props}),signal:AbortSignal.timeout(63000)});
+  const firstByte=performance.now();
   data=r.headers.get("content-type")?.includes("application/x-ndjson")?await startupData(r):await r.json();
+  if(data.quick&&action==="me")data.timing={request:Math.round(started),firstByte:Math.round(firstByte)};
  }catch{throw Error(action==="send"?"uncertain":"offline")}
  if(action!=="login"&&action!=="me"&&prior!==user?.scope)throw Error("different");
  if(!r.ok||!data.ok){
@@ -136,7 +139,7 @@ function login(note=""){
   btn.disabled=true;btn.textContent="لحظة من فضلك…";$("error").textContent="";
   try{
     if(change){await api("change",{password:pw});reset("تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.");return}
-    const r=await api("login",{inbox:true,name:p.get("name").trim(),password:pw,remember:p.get("remember")==="yes"});f.reset();sharedTabs?.postMessage({type:"in",scope:r.profile.scope});enter(r.profile,r);
+    const r=await api("login",{inbox:true,quick:true,name:p.get("name").trim(),password:pw,remember:p.get("remember")==="yes"});f.reset();sharedTabs?.postMessage({type:"in",scope:r.profile.scope});enter(r.profile,r);
   }catch(e){if($("error"))$("error").textContent=safeError(e);btn.disabled=false;btn.textContent=change?"حفظ ومتابعة":"دخول"}
  };
 }
@@ -152,7 +155,21 @@ function enter(p,start={}){
  if(document.hidden&&!demo)cover(true);
  home();
  if(snapshot)list();
- refresh(false,!!snapshot,start.inboxRequest);checkBell();
+ if(start.quick&&start.timing&&!document.hidden&&window.requestAnimationFrame){
+   // Time navigation to the first painted inbox, not the splash screen. Piggyback
+   // three integer durations on the live refresh; never send message data.
+   const ver=version;
+   let sent=false;
+   const startLive=painted=>{
+     if(sent||version!==ver||!current(p.scope))return;
+     sent=true;
+     const timing=painted&&!document.hidden?{...start.timing,paint:Math.round(performance.now())}:null;
+     refresh(false,true,null,timing);
+   };
+   requestAnimationFrame(()=>requestAnimationFrame(()=>startLive(true)));
+   setTimeout(()=>startLive(false),300);
+ }else refresh(false,!!snapshot,start.inboxRequest);
+ checkBell();
  if(!demo&&new URLSearchParams(location.search).get("write")==="1"){history.replaceState(null,"","/mail");write()}
 }
 // Browser-side summaries never leave tab memory. Clear on every identity change.
@@ -174,7 +191,7 @@ function invalidate(box){
  for(const [key,req] of loading)if(req.folder===box)loading.delete(key);
  if(folder===box)loadedAt=0;
 }
-function requestList(props,initial){
+function requestList(props,initial,timing){
  const key=JSON.stringify([user.scope,props]);
  const active=loading.get(key);
  if(active)return active.promise;
@@ -184,7 +201,7 @@ function requestList(props,initial){
   if(r.code==="credentials")reset("انتهت جلسة البريد. سجّل الدخول مجددًا.");
   if(!r.ok)throw Error(r.code||"provider");
   return r;
- }):api("list",props);
+ }):api("list",timing?{...props,timing}:props);
  const req={folder:props.folder,promise:task.then(r=>{
   // A slow first page may finish while a different folder is active.
   if(!props.before&&scope===user?.scope&&loading.get(key)===req&&savedKey!==viewKey()&&!views.has(savedKey)){
@@ -296,7 +313,7 @@ function list(){
 function skeleton(n){
  return '<div class="skeleton" role="status" aria-label="جارٍ التحميل">'+'<div><i></i><span><b></b><b></b><b></b></span></div>'.repeat(n)+'</div>';
 }
-async function refresh(more=false,quiet=false,initial=null){
+async function refresh(more=false,quiet=false,initial=null,timing=null){
  const node=$("threads");if(!node||!user)return;
  if(folder==="outbox"){list();showStatus();return}
  if(more&&!before)return;
@@ -308,7 +325,7 @@ async function refresh(more=false,quiet=false,initial=null){
  if(!keep)node.innerHTML=skeleton(5);
  if(more)node.querySelector('[data-c=more]')?.setAttribute("disabled","");
  try{
-   const r=await requestList({folder,query,filter,before:more?before:null},initial);
+   const r=await requestList({folder,query,filter,before:more?before:null},initial,timing);
    if(id!==seq||version!==ver)return;
    if(more&&items.length&&r.items.length&&r.items[0].id.split("-")[0]!==items[0].id.split("-")[0]){
      invalidate(folder);items=[];before=null;return refresh();
@@ -925,7 +942,7 @@ async function boot(){
  }
  if(demo)return enter({display:"حساب تجريبي",address:"mail@example.com",scope:"demo",expires:Date.now()+3600000});
  try{
-  const start=await api("me",{inbox:true});
+  const start=await api("me",{inbox:true,quick:true});
   if(!scene)enter(start.profile,start);
  }catch(e){if(!scene)login(e.message==="credentials"?"":safeError(e))}
 }

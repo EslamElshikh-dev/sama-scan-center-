@@ -208,3 +208,52 @@ test("simple text reuses the selected page size for one fetch, only in the same 
  await operate(c,{action:"read",id:"10-7",folder:"inbox",parts:true},true);
  assert.equal(queries.length,3);assert.equal(queries[1].source,undefined);
 });
+
+import {getPreview,savePreview,prime,dropPreview} from "../lib/sama-mail/preview.mjs";
+function fakeStore(){
+ const map=new Map();
+ return {map,get:async k=>map.get(k),delete:async k=>map.delete(k),
+  set:async(k,v,opts)=>{assert.equal(opts.ttl,360);map.set(k,v)}};
+}
+const previewPage={items:Array.from({length:22},(_,i)=>({id:"8-"+(50-i),subject:"private title",name:"private sender",text:"private body",to:[{address:"private recipient"}],files:[{name:"secret.pdf"}]})),before:29,unread:3};
+test("regional preview is bounded, sealed, credential-bound and expires even if the backing cache retains it",async()=>{
+ const conf=JSON.parse(config),store=fakeStore(),a=profile.address;
+ assert.equal(await savePreview(conf,a,previewPage,store),true);
+ const [[key,sealed]]=store.map;
+ assert.doesNotMatch(key+sealed,/private|example.org|temporary|secret.pdf/);
+ const snap=await getPreview(conf,a,store);
+ assert.equal(snap.items.length,12);assert.equal(snap.before,39);
+ assert.equal(snap.items[0].subject,"private title");
+ assert.doesNotMatch(JSON.stringify(snap),/body|recipient|secret.pdf/);
+ const replay={get:async()=>sealed};
+ assert.equal(await getPreview(conf,"two@example.org",replay),null);
+ assert.equal(await getPreview({...conf,accounts:{[a]:"rotated"}},a,replay),null);
+ store.map.set(key,"AA"+sealed.slice(2)+"AA");
+ assert.equal(await getPreview(conf,a,store),null);
+ await savePreview(conf,a,previewPage,store,Date.now()-370000);
+ assert.equal(await getPreview(conf,a,store),null);
+ await dropPreview(conf,a,store);assert.equal(store.map.size,0);
+});
+test("cold session uses only a verified mailbox preview, without waiting for IMAP; no preview on a revoked session",async()=>{
+ const store=fakeStore(),conf=JSON.parse(config);
+ let reads=0;
+ const read=async person=>{reads++;if(person.address!==profile.address)throw Error("offline");return previewPage};
+ assert.deepEqual(await prime(conf,read,store),{ready:0,updated:1,failed:1});
+ assert.deepEqual(await prime(conf,read,store),{ready:1,updated:0,failed:1});
+ assert.equal(reads,3);
+ const open=auth=>handle(request({action:"me",inbox:true,quick:true},"__Host-samasc_mail="+"e".repeat(64)),config,auth,()=>assert.fail("cold start waited for IMAP"),store);
+ const allowed=await open(async()=>profile);
+ assert.match(allowed.headers.get("cache-control"),/no-store/);
+ const data=await allowed.json();
+ assert.equal(data.quick,true);assert.equal(data.cached.items.length,12);
+ const locked=await open(async()=>({...profile,mustChange:true}));
+ assert.equal((await locked.json()).cached,undefined);
+ const denied=await open(async()=>({ok:false,code:"credentials"}));
+ assert.equal(denied.status,401);assert.doesNotMatch(await denied.text(),/private/);
+});
+test("unavailable shared cache falls back to the authenticated provider stream",async()=>{
+ const store={get:async()=>{throw Error("cache")},set:async()=>{throw Error("cache")}};
+ const r=await handle(request({action:"me",inbox:true,quick:true},"__Host-samasc_mail="+"f".repeat(64)),config,async()=>profile,async()=>({items:[]}),store);
+ const [first,second]=(await r.text()).trim().split("\n").map(JSON.parse);
+ assert.equal(first.cached,null);assert.deepEqual(second,{ok:true,items:[]});
+});

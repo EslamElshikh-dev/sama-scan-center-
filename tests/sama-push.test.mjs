@@ -119,3 +119,22 @@ test("retry deduplication, numeric badge and test receipt are isolated from demo
    events.fetch({request:{url:origin+path,method:"GET",mode:"cors"},respondWith:()=>assert.fail("Unexpected cache path "+path)});
  }
 });
+
+test("installed shell only precaches anonymous public resources, and never an authenticated navigation",async()=>{
+ const events={},memory=new Map(),calls=[];
+ const self={location:{origin:"https://example.org"},navigator:{onLine:true},skipWaiting:async()=>{},addEventListener:(name,fn)=>{events[name]=fn}};
+ const cache={match:async key=>memory.get(key)?.clone(),put:async(key,value)=>memory.set(key,value)};
+ const fetch=async(path,opts)=>{
+   calls.push(path);assert.equal(opts.credentials,"omit");
+   if(path==="/mail/shell?v=6")return new Response("public layout",{headers:{"x-sama-shell":"6","content-type":"text/html","content-security-policy":"default-src 'none'"}});
+   return new Response("asset",{headers:{"content-type":"application/javascript"}});
+ };
+ vm.runInNewContext(readFileSync("public/mail/sw.js","utf8"),{self,URL,Response,fetch,caches:{open:async()=>cache}});
+ let done;
+ events.install({waitUntil:p=>{done=p}});await done;
+ assert.equal(calls.includes("/mail"),false);assert.equal(calls.includes("/mail/api"),false);
+ assert.equal(memory.has("/mail/client.js?v=6"),true);
+ events.fetch({request:{url:self.location.origin+"/mail",mode:"navigate",method:"GET"},respondWith:p=>{done=p}});
+ assert.equal(await (await done).text(),"public layout");
+ events.fetch({request:{url:self.location.origin+"/mail/api",mode:"cors",method:"POST"},respondWith:()=>assert.fail("API intercepted")});
+});

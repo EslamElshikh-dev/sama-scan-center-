@@ -1,11 +1,27 @@
-// A release-specific allowlist for UI assets. Never persist mail, HTML, API or attachment responses.
+// A release-specific allowlist for UI assets. Cache only public assets and a credential-free static shell.
 const storeName="sama-mail-device-v2",marker="/mail/.notification-binding";
-const ui="sama-mail-ui-v5";
-const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=5","/mail/install.css?v=3",
+const ui="sama-mail-ui-v6";
+const assets=new Set(["/mail/style.css?v=4","/mail/client.js?v=6","/mail/install.css?v=3",
  "/mail/credit.css?v=4","/mail/es-mark.webp",
  "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2",
  "/mail/icon-192.png","/mail/icon-96.png","/sama-scan-icon.png"]);
-self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
+const shellPath="/mail/shell?v=6";
+async function prepareUI(){
+ const cache=await caches.open(ui);
+ const options={credentials:"omit",redirect:"error",cache:"no-store"};
+ const resources=[shellPath,"/mail/client.js?v=6","/mail/style.css?v=4","/mail/credit.css?v=4",
+  "/mail/SansArabic-Regular.woff2","/mail/SansArabic-Bold.woff2","/mail/KufiArabic-Bold.woff2","/mail/icon-192.png"];
+ await Promise.allSettled(resources.map(async path=>{
+   const response=await fetch(path,options);
+   if(!response.ok||response.redirected)return;
+   const type=response.headers.get("content-type")||"";
+   if(path===shellPath){
+     if(response.headers.get("x-sama-shell")!=="6"||!type.startsWith("text/html")||!response.headers.has("content-security-policy"))return;
+   }else if(!/^(?:image\/png|font\/woff2|(?:text|application)\/(?:css|javascript))\b/i.test(type))return;
+   await cache.put(path,response);
+ }));
+}
+self.addEventListener("install",event=>event.waitUntil(prepareUI().catch(()=>{}).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{
  await self.clients.claim();
  try{
@@ -32,7 +48,16 @@ self.addEventListener("fetch",event=>{
    event.respondWith(task.then(asset=>asset.response));return;
  }
  if(event.request.mode!=="navigate"||url.origin!==self.location.origin||!["/mail","/mail/install"].includes(url.pathname))return;
- event.respondWith(fetch(event.request).catch(()=>new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سما ميل</title><body style="font:18px/1.8 system-ui;background:#e9f8f9;color:#0c3749;display:grid;place-content:center;min-height:90vh;text-align:center"><main><h1>سما ميل</h1><p>أنت غير متصل بالإنترنت.<br>أعد الاتصال لفتح بريدك.</p><a href="/mail" style="display:inline-block;padding:9px 26px;background:#007582;border-radius:16px;color:white;text-decoration:none">حاول مجددًا</a></main></body></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})));
+ const navigate=async()=>{
+  if(url.pathname==="/mail"&&self.navigator.onLine!==false){
+    try{
+      const shell=await (await caches.open(ui)).match(shellPath);
+      if(shell?.headers.get("x-sama-shell")==="6"&&shell.headers.has("content-security-policy"))return shell;
+    }catch{/* Network fallback when local storage is unavailable. */}
+  }
+  return fetch(event.request);
+ };
+ event.respondWith(navigate().catch(()=>new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سما ميل</title><body style="font:18px/1.8 system-ui;background:#e9f8f9;color:#0c3749;display:grid;place-content:center;min-height:90vh;text-align:center"><main><h1>سما ميل</h1><p>أنت غير متصل بالإنترنت.<br>أعد الاتصال لفتح بريدك.</p><a href="/mail" style="display:inline-block;padding:9px 26px;background:#007582;border-radius:16px;color:white;text-decoration:none">حاول مجددًا</a></main></body></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})));
 });
 const tabs=async()=> (await self.clients.matchAll({type:"window",includeUncontrolled:true})).filter(c=>{
  const url=new URL(c.url);
