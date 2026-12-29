@@ -185,3 +185,26 @@ test("refresh EXISTS on reused inbox sockets and avoid a redundant STATUS for a 
  const page=await operate(c,{action:"list",folder:"inbox"},true);
  assert.equal(page.items[0].id,"10-34");assert.equal(page.unread,1);
 });
+test("rotation and expiration never expose a previous head, even with the same scope",async()=>{
+ const a=session("rotation","same",Date.now()+60000,"old");
+ await firstPage(a,async()=>({items:[{subject:"private"}]}));
+ const b=session("rotation","same",Date.now()+60000,"replacement");
+ assert.equal(a.revoked,true);assert.equal(cachedHead(b),null);
+ assert.equal(session("rotation","same",Date.now()-1,"replacement"),null);
+ assert.equal(b.closed,true);
+});
+test("simple text reuses the selected page size for one fetch, only in the same UID epoch",async()=>{
+ const queries=[];
+ const meta={uid:7,size:40,flags:new Set(["\\Seen"]),bodyStructure:{type:"text/plain"}};
+ const c={mailbox:{path:"INBOX",uidValidity:9,exists:1},getMailboxLock:async()=>({release(){}}),
+  fetchAll:async()=>[meta],async fetchOne(n,q){
+    queries.push(q);
+    return {...meta,...q.source?{source:Buffer.from("Content-Type: text/plain\r\n\r\nTest")}:{}};
+  }};
+ await operate(c,{action:"list",folder:"inbox"});
+ const result=await operate(c,{action:"read",id:"9-7",folder:"inbox",parts:true},true);
+ assert.equal(result.message.text.trim(),"Test");assert.equal(queries.length,1);
+ c.mailbox.uidValidity=10;
+ await operate(c,{action:"read",id:"10-7",folder:"inbox",parts:true},true);
+ assert.equal(queries.length,3);assert.equal(queries[1].source,undefined);
+});

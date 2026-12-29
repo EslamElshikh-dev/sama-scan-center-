@@ -42,13 +42,14 @@ let user=null,folder="inbox",filter="",query="",items=[],before=null,selected=nu
 let queue=[],draft=null,lastRead=0,seq=0,returnScroll=0,loadedAt=0;
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+" م.ب":Math.max(1,Math.ceil(n/1024))+" ك.ب";
 const safeError=e=>Object.hasOwn(errors,e.message)?errors[e.message]:"تعذّرت العملية، حاول مرة أخرى.";
+const format={};
 function when(t,full=false){
  if(!t)return "";
  const d=new Date(t);
- if(full)return d.toLocaleString("ar-EG",{dateStyle:"medium",timeStyle:"short"});
- if(d.toDateString()===new Date().toDateString())return d.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
+ if(full)return (format.full??=new Intl.DateTimeFormat("ar-EG",{dateStyle:"medium",timeStyle:"short"})).format(d);
+ if(d.toDateString()===new Date().toDateString())return (format.time??=new Intl.DateTimeFormat("ar-EG",{hour:"numeric",minute:"2-digit"})).format(d);
  if(d.toDateString()===new Date(Date.now()-86400000).toDateString())return "أمس";
- return d.toLocaleDateString("ar-EG",{day:"numeric",month:"short"});
+ return (format.day??=new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"short"})).format(d);
 }
 function msg(note,persist=false){
  clearTimeout(timer);$("toast").textContent=note;$("toast").hidden=!note;
@@ -86,12 +87,13 @@ async function startupData(response){
    return JSON.parse(line);
  }
  const first=await next();
- first.inboxRequest=next().catch(()=>({ok:false,code:"offline"}));
+ first.inboxRequest=next().catch(()=>({ok:false,code:"offline"})).finally(()=>reader.releaseLock());
  return first;
 }
 async function api(action,props={}){
  if(demo)return sample(action,props);
  const prior=user?.scope;
+ if(props.inbox&&(!window.ReadableStream||!window.TextDecoder||new URLSearchParams(location.search).has("write")))props.inbox=false;
  let r,data;
  try{
   r=await fetch("/mail/api",{method:"POST",credentials:"same-origin",cache:"no-store",
@@ -158,7 +160,7 @@ const views=new Map(),loading=new Map(),flagging=new Set();
 let pendingNew=false,inboxCount=null,validation=0,receipt=0;
 const viewKey=()=>JSON.stringify([folder,query,filter]);
 const onInbox=()=>folder==="inbox"&&!query&&!filter;
-const digits=n=>Number(n).toLocaleString("ar-EG");
+const digits=n=>(format.numbers??=new Intl.NumberFormat("ar-EG")).format(n);
 function keepView(key,value){
  views.delete(key);views.set(key,value);
  if(views.size>9)views.delete(views.keys().next().value);
@@ -682,7 +684,7 @@ async function recheck(){
    cover(false);
    if(user.mustChange)return;
    if(update&&scene==="list"&&!$("threads").scrollTop)refresh(false,true,onInbox()?r.inboxRequest:null);
-   if(!bellBusy)checkBell();
+   if(!bellBusy&&(Date.now()-bellChecked>90000||alertsAvailable()&&Notification.permission!==lastPermission))checkBell();
  }catch(e){
    if(scope===user?.scope&&validation===run&&!document.hidden){
      if(["credentials","unbound","different"].includes(e.message))reset("سجّل الدخول مجددًا.");
@@ -750,7 +752,7 @@ const iosPhone=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.plat
 const alertsAvailable=()=>!!(window.isSecureContext&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window&&"caches" in window);
 const sharedTabs=!demo&&"BroadcastChannel" in window?new BroadcastChannel("sama-mail-sessions"):null;
 const pushCache="sama-mail-device-v2",pushSlot="/mail/.notification-binding";
-let bellOn=false,alertHidden=false,bellBusy=false,swReady=null,watchId=0;
+let bellOn=false,alertHidden=false,bellBusy=false,swReady=null,watchId=0,bellChecked=0,lastPermission="";
 const sw=()=>Promise.race([swReady||Promise.reject(Error("unavailable")),new Promise((_,reject)=>setTimeout(()=>reject(Error("unavailable")),10000))]);
 const current=scope=>!!scope&&scope===user?.scope&&!demo;
 async function binding(){
@@ -786,18 +788,19 @@ function showBell(){
 async function checkBell(){
  const scope=user?.scope;if(!current(scope)||user.mustChange||!alertsAvailable()||bellBusy||!user.pushKey)return;
  const run=++watchId;
+ lastPermission=Notification.permission;
  try{
   const prev=await binding();if(!current(scope)||run!==watchId)return;
   if(prev&&prev.scope!==scope){await forgetDevice(prev.scope,true);if(!current(scope)||run!==watchId)return}
   if(Notification.permission!=="granted"){
    if(prev?.scope===scope){await api("pushDisable");await forgetDevice(scope,true)}
-   if(current(scope)&&run===watchId){bellOn=false;showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel()}return;
+   if(current(scope)&&run===watchId){bellChecked=Date.now();bellOn=false;showBell();if(modal.open&&modal.querySelector(".bellart"))bellPanel()}return;
   }
   const reg=await sw(),sub=await reg.pushManager.getSubscription();
   if(!current(scope)||run!==watchId)return;
   const enabled=sub&&(await api("pushStatus",{endpoint:sub.endpoint})).enabled;
   if(!current(scope)||run!==watchId)return;
-  bellOn=!!enabled;
+  bellChecked=Date.now();bellOn=!!enabled;
   if(bellOn){
    await (await caches.open(pushCache)).put(pushSlot,Response.json({scope,expires:user.expires}));
    if(inboxCount!==null)badge(inboxCount);
@@ -864,7 +867,7 @@ async function pushAction(action){
     await api("pushTest",{endpoint:sub.endpoint});
     note=receipt>=started?"أكّد جهازك استلام إشعار الاختبار.":"أُرسل إشعار الاختبار. بانتظار تأكيد الجهاز. إذا لم يظهر، راجع الأذونات ووضع التركيز.";
   }
-  sharedTabs?.postMessage({type:"bell",scope});
+  if(current(scope)){bellChecked=Date.now();lastPermission=Notification.permission;sharedTabs?.postMessage({type:"bell",scope})}
  }catch(e){
   if(e.message==="subscription_expired"&&current(scope)){bellOn=false;await forgetDevice(scope,true).catch(()=>{})}
   note=Object.hasOwn(errors,e.message)?safeError(e):"تعذّر إتمام الخطوة. افتح سما ميل من متصفح الجهاز وتحقّق من أذونات الإشعارات.";
@@ -905,7 +908,7 @@ function release(){
  const scope=user?.scope;
  validation++;views.clear();loading.clear();flagging.clear();
  loadedAt=returnScroll=readingScroll=receipt=0;pendingNew=false;inboxCount=null;
- bellOn=false;alertHidden=false;watchId++;
+ bellOn=false;alertHidden=false;bellChecked=0;watchId++;
  if(scope&&!demo)forgetDevice(scope).catch(()=>{});
 }
 function shareInstall(){
