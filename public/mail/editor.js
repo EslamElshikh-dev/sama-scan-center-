@@ -14,7 +14,7 @@ window.SamaEditor=(()=>{
   const len=direction==="full"?20:12;
   return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 5h20M'+x+' 10h'+len+'M2 15h20M'+x+' 20h'+len+'" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
  };
- const toolbar=()=>'<div class="formatbar" role="toolbar" aria-label="تنسيق الرسالة">'+
+ const toolbar=()=>'<details class="formatbar" open><summary class="formatTitle"><bdi lang="en" dir="ltr">Aa</bdi>تنسيق الخطوط<svg aria-hidden="true" viewBox="0 0 20 20" width="19" height="19" fill="none"><path d="m5 8 5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="formatControls" role="toolbar" aria-label="تنسيق الخطوط">'+
  '<div class="formatrow">'+choice("fontName","نوع الخط",["تلقائي",...fonts.slice(1)],0)+choice("fontSize","حجم الخط",sizes,3)+
  button("bold","عريض","<b>B</b>")+button("italic","مائل","<i>I</i>")+button("underline","تحته خط","<u>U</u>")+
  button("color","لون الخط",'<span class="ink">A</span>')+'</div>'+
@@ -22,7 +22,7 @@ window.SamaEditor=(()=>{
  button("justifyLeft","محاذاة لليسار",bar("left"))+button("justifyFull","ضبط النص",bar("full"))+
  button("insertUnorderedList","قائمة نقطية","•&nbsp;☰")+button("insertOrderedList","قائمة مرقمة","1&nbsp;☰")+
  button("removeFormat","مسح التنسيق","T<sub>×</sub>")+'</div>'+
- '<div class="palette" hidden>'+["كحلي","بترولي","أخضر","أزرق","بنفسجي","أحمر","برتقالي","رمادي","أسود"].map((c,i)=>button("ink"+(i+1),c,"")).join("")+'</div></div>';
+ '<div class="palette" hidden>'+["كحلي","بترولي","أخضر","أزرق","بنفسجي","أحمر","برتقالي","رمادي","أسود"].map((c,i)=>button("ink"+(i+1),c,"")).join("")+'</div></div></details>';
  function paint(root,rows,text){
    root.replaceChildren();
    if(!rows){
@@ -115,10 +115,27 @@ window.SamaEditor=(()=>{
    paint(root,d.rich,d.text);
    const tools=root.parentNode.querySelector(".formatbar"),palette=tools.querySelector(".palette");
    let range;
+   const face=tools.querySelector('[data-format="fontName"]'),size=tools.querySelector('[data-format="fontSize"]');
+   const ink=tools.querySelector(".ink"),color=tools.querySelector('[data-format="color"]');
+   const showColors=open=>{palette.hidden=!open;color.setAttribute("aria-expanded",String(open))};
+   showColors(false);
+   const first=d.rich?.[0]?.[2]?.[0];
+   if(first){
+     face.value=String(first[2]);size.value=String(first[3]||3);
+     if(first[4])ink.style.borderColor=colors[first[4]];
+   }
    const remember=()=>{
      const sel=window.getSelection();
      if(sel?.rangeCount&&root.contains(sel.anchorNode)&&root.contains(sel.focusNode)){
        range=sel.getRangeAt(0).cloneRange();
+       const font=(sel.focusNode.nodeType===1?sel.focusNode:sel.focusNode.parentElement)?.closest("font");
+       const name=(document.queryCommandValue("fontName")||font?.face||"").replace(/['"]/g,"").toLowerCase();
+       const chosen=fonts.findIndex(f=>f.toLowerCase()===name);
+       const value=Number(document.queryCommandValue("fontSize")||font?.size);
+       if(document.activeElement!==face)face.value=String(Math.max(0,chosen));
+       if(document.activeElement!==size)size.value=String(value>0&&value<=7?value:3);
+       const tone=document.queryCommandValue("foreColor");
+       if(tone)ink.style.borderColor=tone;
        for(const el of tools.querySelectorAll("button[aria-pressed]"))el.setAttribute("aria-pressed",String(document.queryCommandState(el.dataset.format)));
      }
    };
@@ -135,13 +152,13 @@ window.SamaEditor=(()=>{
    function run(el){
      if(!el)return;
      let cmd=el.dataset.format,value=el.value;
-     if(cmd==="color"){palette.hidden=!palette.hidden;return}
+     if(cmd==="color"){showColors(palette.hidden);return}
      if(cmd.startsWith("ink")){
        value=colors[Number(cmd.slice(3))];cmd="foreColor";
        tools.querySelector(".ink").style.borderColor=value;
      }
      if(cmd==="fontName")value=fonts[Number(value)]||"Sama";
-     palette.hidden=true;root.focus({preventScroll:true});
+     showColors(false);root.focus({preventScroll:true});
      if(range&&root.contains(range.commonAncestorContainer)){
        const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
      }
@@ -171,6 +188,10 @@ window.SamaEditor=(()=>{
      }else document.execCommand(cmd,false,value||null);
      remember();
    }
+   tools.ontoggle=()=>{if(!tools.open)showColors(false)};
+   root.closest(".reader").addEventListener("pointerdown",e=>{
+     if(!palette.hidden&&!palette.contains(e.target)&&!color.contains(e.target))showColors(false);
+   },true);
    tools.onclick=e=>run(e.target.closest("button"));
    tools.onchange=e=>run(e.target.closest("select"));
  }

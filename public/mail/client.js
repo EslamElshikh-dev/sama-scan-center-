@@ -58,13 +58,60 @@ function msg(note,persist=false){
 }
 const button=(cmd,label,sym)=>`<button type="button" class="simple" data-c="${cmd}" aria-label="${label}" title="${label}">${icon(sym,23)}</button>`;
 function page(name,content){
- scene=name;version++;modal.close();modal.replaceChildren();
+ scene=name;version++;closePopup();modal.replaceChildren();
  mount.innerHTML=(demo?'<div class="trial">معاينة · لا تُرسل رسائل حقيقية<a href="/mail">تسجيل الدخول</a></div>':'')+content;
  showArrival();
 }
-function popup(title,body){
- modal.innerHTML=`<div class="line"><h2>${title}</h2>${button("close","إغلاق","close")}</div>${body}`;
+// A dismissed sheet only cancels the question. Never forward the same tap
+// to a control underneath it, particularly Send or Discard.
+let resolveChoice=null,backdropStart=null;
+function settleChoice(approved=false){
+ const done=resolveChoice;
+ resolveChoice=null;
+ done?.(approved);
+}
+function closePopup(approved=false){
+ settleChoice(approved);
+ backdropStart=null;
+ if(modal.open)modal.close();
+}
+function fitPopup(){
+ if(!modal.open)return;
+ const v=window.visualViewport;
+ modal.style.setProperty("--view-height",(v?.height||innerHeight)+"px");
+ modal.style.setProperty("--view-top",(v?.offsetTop||0)+"px");
+ modal.style.setProperty("--view-width",(v?.width||innerWidth)+"px");
+ modal.style.setProperty("--view-left",(v?.offsetLeft||0)+"px");
+}
+for(const evt of ["resize","scroll"])window.visualViewport?.addEventListener(evt,fitPopup,{passive:true});
+window.addEventListener("resize",fitPopup,{passive:true});
+function outside(e){
+ const b=modal.getBoundingClientRect();
+ return e.target===modal&&(e.clientX<b.left||e.clientX>=b.right||e.clientY<b.top||e.clientY>=b.bottom);
+}
+modal.addEventListener("pointerdown",e=>{
+ backdropStart=e.isPrimary&&e.button===0&&outside(e)?e.pointerId:null;
+});
+modal.addEventListener("pointercancel",()=>{backdropStart=null});
+modal.addEventListener("click",e=>{
+ const start=backdropStart;backdropStart=null;
+ if(!modal.open||!outside(e)||e.button!==0||(start==null&&"PointerEvent" in window&&e.detail!==0))return;
+ e.preventDefault();e.stopPropagation();closePopup();
+});
+modal.addEventListener("cancel",e=>{e.preventDefault();closePopup()});
+modal.addEventListener("close",()=>{if(!modal.open)settleChoice()});
+function popup(title,body,kind=""){
+ settleChoice();
+ backdropStart=null;
+ modal.dataset.kind=kind;
+ modal.innerHTML=`<div class="line"><h2 id="modalTitle">${esc(title)}</h2>${button("close","إغلاق","close")}</div><div class="dialogContent">${body}</div>`;
  if(!modal.open)modal.showModal();
+ fitPopup();
+ modal.querySelector('[data-c="close"]').focus({preventScroll:true});
+}
+function confirmChoice(title,body,action,danger=false){
+ popup(title,`<p>${esc(body)}</p><div class="confirmActions"><button type="button" class="sec" data-c="close">رجوع</button><button type="button" class="main ${danger?"destructive":""}" data-c="approveChoice">${esc(action)}</button></div>`,"confirm");
+ return new Promise(resolve=>{resolveChoice=resolve});
 }
 function reset(note=""){
  release();
@@ -91,17 +138,18 @@ async function startupData(response){
  first.inboxRequest=next().catch(()=>({ok:false,code:"offline"})).finally(()=>reader.releaseLock());
  return first;
 }
-async function api(action,props={}){
+async function api(action,props={},initial=null){
  if(demo)return sample(action,props);
  const prior=user?.scope;
  if(props.inbox&&(!window.ReadableStream||!window.TextDecoder||new URLSearchParams(location.search).has("write")))props.inbox=false;
- const started=performance.now();
+ const started=initial?.started??performance.now();
  let r,data;
  try{
-  r=await fetch("/mail/api",{method:"POST",credentials:"same-origin",cache:"no-store",
+  const early=initial&&await initial.response;
+  r=early?.r||await fetch("/mail/api",{method:"POST",credentials:"same-origin",cache:"no-store",
     headers:{"content-type":"application/json","x-sama-mail":"1"},
     body:JSON.stringify({action,scope:prior,...props}),signal:AbortSignal.timeout(63000)});
-  const firstByte=performance.now();
+  const firstByte=early?.firstByte??performance.now();
   data=r.headers.get("content-type")?.includes("application/x-ndjson")?await startupData(r):await r.json();
   if(data.quick&&action==="me")data.timing={request:Math.round(started),firstByte:Math.round(firstByte)};
  }catch{throw Error(action==="send"?"uncertain":"offline")}
@@ -158,6 +206,10 @@ function enter(p,start={}){
    loadedAt=Date.now()-snapshot.age;
  }
  if(document.hidden&&!demo)cover(true);
+ if(new URLSearchParams(location.search).get("write")==="1"){
+   history.replaceState(null,"",demo?"/mail?preview=1":"/mail");
+   write();checkBell();return;
+ }
  home();
  if(snapshot){list();readAhead()}
  if(start.quick&&start.timing&&!document.hidden&&window.requestAnimationFrame){
@@ -175,7 +227,6 @@ function enter(p,start={}){
    setTimeout(()=>startLive(false),300);
  }else refresh(false,!!snapshot,start.inboxRequest);
  checkBell();
- if(!demo&&new URLSearchParams(location.search).get("write")==="1"){history.replaceState(null,"","/mail");write()}
 }
 // Browser-side summaries never leave tab memory. Clear on every identity change.
 const views=new Map(),loading=new Map(),flagging=new Set();
@@ -229,7 +280,7 @@ function readAhead(index=null){
      for(const m of r.messages||[])if(ids.includes(m.id))rememberText(box,m);
    }catch{/* An explicit open always has a direct fallback. */}
    finally{if(epoch===textEpoch)preparing.delete(box)}
- },index===null?65:120);
+ },index===null?($("threads")?.scrollTop?65:0):80);
 }
 // Limit measurements per tab and send only integer durations and fixed
 // categories after the browser has had an opportunity to paint the content.
@@ -303,7 +354,14 @@ function switchView(box,search="",only="",force=false){
  rememberList();seq++;lastRead++;msg("");
  folder=box;query=search;filter=only;
  const saved=views.get(viewKey());
- const recent=saved?.scope===user.scope&&Date.now()-saved.loadedAt<360000?saved:null;
+ let recent=saved?.scope===user.scope&&Date.now()-saved.loadedAt<360000?saved:null;
+ // A complete, recently loaded mailbox can satisfy flag filters immediately.
+ // Never filter a partial page or infer the results of a full-text search.
+ if(!recent&&!search&&(only==="unread"||only==="starred")){
+   const base=views.get(JSON.stringify([box,"",""]));
+   if(base?.scope===user.scope&&!base.before&&Date.now()-base.loadedAt<20000)
+     recent={...base,scroll:0,items:base.items.filter(m=>m[only])};
+ }
  items=recent?.items||[];before=recent?.before||null;loadedAt=recent?.loadedAt||0;
  home();
  if(recent){
@@ -336,6 +394,11 @@ function home(){
  ${tabs.slice(2).join("")}</nav></div>`);
  showBell();showFilters();showStatus();updateCount();pullGesture();
  if($("search")){
+  // A focus change on pointer-down can move the search bar before the
+  // click on a short screen, especially when the keyboard is still visible.
+  $("search").onmousedown=e=>{
+    if(e.target.closest("button")&&document.activeElement===$("search").elements.q)e.preventDefault();
+  };
   $("search").onsubmit=e=>{
    e.preventDefault();const field=e.currentTarget.elements.q;
    const q=field.value.trim();field.blur();
@@ -539,31 +602,42 @@ async function openRow(i){
  page("opening",`<div class="reader">${head(boxes[folder][0],steps(i))}<div class="reading"><h1 dir="auto">${esc(item.subject||"بدون موضوع")}</h1><div id="wait">${skeleton(2)}</div></div></div>`);
  const ver=version;
  try{
-   // Join the visible tab's ongoing PEEK for this exact UID. A stalled
-   // batch cannot prevent a direct read. Revalidate before showing text.
-   if(!prepared&&loadingText?.ids.includes(item.id)){
-     let limit;
+   // Revalidate on the tap itself, in parallel with a matching in-flight
+   // read-ahead. A fresh read is still authoritative when the batch stalls.
+   const joining=!prepared&&loadingText?.ids.includes(item.id);
+   const scope=user.scope,box=folder;
+   let pending,slow=false;
+   if(prepared||joining){
+     let timer;
      try{
-       await Promise.race([loadingText.request.catch(()=>{}),new Promise(resolve=>{limit=setTimeout(resolve,3500)})]);
-     }finally{clearTimeout(limit)}
-     if(id!==lastRead||version!==ver||!user)return;
-     if(epoch!==textEpoch||document.hidden)throw Error("offline");
-     prepared=readyText(folder,item.id);
+       pending=joining?loadingText.request.then(()=>readyText(box,item.id),()=>null):Promise.resolve(prepared);
+       const [{profile},ready]=await Promise.all([api("me"),joining?Promise.race([pending,new Promise(resolve=>{
+         timer=setTimeout(()=>{slow=true;resolve(null)},1350);
+       })]):pending]);
+       if(id!==lastRead||version!==ver||scope!==user?.scope)return;
+       if(profile.scope!==scope||profile.address!==user.address||profile.mustChange){
+         reset("تغيّرت جلسة البريد. سجّل الدخول مجددًا.");return;
+       }
+       if(epoch!==textEpoch||document.hidden||profile.expires<=Date.now())throw Error("offline");
+       prepared=ready;
+     }finally{clearTimeout(timer)}
    }
-   if(prepared){
-     // Server-side revocation or an account change must also block a warm read.
-     const scope=user.scope;
-     const {profile}=await api("me");
-     if(!current(scope))return;
-     if(profile.scope!==scope||profile.address!==user.address||profile.mustChange){
-       reset("تغيّرت جلسة البريد. سجّل الدخول مجددًا.");return;
-     }
-     if(epoch!==textEpoch||document.hidden)throw Error("offline");
+   let m;
+   if(slow){
+     // A late batch can still win. Both paths are read-only, and the single
+     // seen flag is applied only after the current tab can display the result.
+     const direct=api("read",{folder:box,id:item.id,parts:true,peek:true}).then(r=>({message:r.message}));
+     const first=await Promise.race([direct,pending.then(ready=>({ready}))]);
+     prepared=first.ready;
+     m=first.message||prepared||(await direct).message;
+   }else m=prepared||(await api("read",{folder:box,id:item.id,parts:true})).message;
+   if(id!==lastRead||version!==ver||scope!==user?.scope)return;
+   if(epoch!==textEpoch||document.hidden||user.expires<=Date.now())throw Error("offline");
+   if(!prepared)rememberText(box,m);
+   if(prepared||slow){
+     if(item.unread&&box==="inbox")markOpened(box,item);
+     m={...m,starred:item.starred,unread:false};
    }
-   const m=prepared?{...prepared,starred:item.starred,unread:false}:(await api("read",{folder,id:item.id,parts:true})).message;
-   if(id!==lastRead||version!==ver)return;
-   if(!prepared&&epoch===textEpoch)rememberText(folder,m);
-   if(prepared&&item.unread&&folder==="inbox")markOpened(folder,item);
    if(item.unread&&folder==="inbox"&&inboxCount>0){inboxCount--;badge(inboxCount)}
    for(const [key,saved] of views)if(saved.folder===folder)views.delete(key);
    for(const [key,req] of loading)if(req.folder===folder)loading.delete(key);
@@ -664,7 +738,7 @@ function pickSchedule(){
    e.preventDefault();
    const at=Date.parse($("scheduleTime").value+":00+03:00");
    if(!Number.isSafeInteger(at)||at<=Date.now()||at>Date.now()+366*86400000){$("timeError").textContent=errors.schedule_time;return}
-   modal.close();submit(false,at);
+   closePopup();submit(false,at);
  };
 }
 const states={
@@ -715,7 +789,13 @@ async function handleJob(el,cmd){
      return write("resume",{...r.letter,job:{...token,at:r.at}});
    }
    const cancel=cmd==="cancelJob";
-   if(cancel&&!confirm(job.status==="pending"?"إلغاء الجدولة نهائيًا؟ لن تُرسل هذه الرسالة.":"إزالة السجل؟ هذا الإجراء لا يسحب البريد المُرسل."))return;
+   if(cancel){
+     const pending=job.status==="pending";
+     const accepted=await confirmChoice(pending?"إلغاء الجدولة":"إزالة السجل",
+       pending?"هل تريد إلغاء إرسال هذه الرسالة في موعدها المحدد؟":"إزالة السجل لا تسحب البريد المُرسل.",
+       pending?"إلغاء الجدولة":"إزالة السجل",true);
+     if(!accepted||version!==ver)return;
+   }
    await api(cancel?"cancelSchedule":"retryCopy",token);
    if(version!==ver)return;
    switchView("scheduled","","",true);msg(cancel?(job.status==="pending"?"تم إلغاء الجدولة.":"تمت إزالة السجل."):"ستُحفظ نسخة فقط دون تكرار الإرسال.");
@@ -753,7 +833,7 @@ async function write(mode="new",failed=null){
    }
  }
  if(!user)return;
- draft=d;d.busy=false;navigate();
+ msg("");draft=d;d.busy=false;navigate();
  page("compose",`<div class="reader">${head(d.job?"تعديل الرسالة المجدولة":edit?"تعديل المسودة":answer?"رد على رسالة":forward?"إعادة توجيه":"إنشاء رسالة",button("attach","إرفاق ملف","clip"))}
  <form id="letter"><div class="writing">
  <div class="senderlabel">من <bdi dir="ltr">${esc(user.address)}</bdi></div>
@@ -798,7 +878,10 @@ async function submit(save,at=null){
  if(!d.text.trim()&&!d.subject.trim()&&!d.files.length)return msg(errors.empty);
  if(!demo&&!navigator.onLine)return msg("أنت غير متصل. اترك الرسالة مفتوحة وأعد المحاولة بعد عودة الاتصال.");
  if(demo&&!save&&!at)return msg("المعاينة للعرض فقط. سجّل الدخول لإرسال بريد حقيقي.");
- if(!save&&!d.subject.trim()&&!confirm("إرسال الرسالة بدون موضوع؟"))return;
+ if(!save&&!d.subject.trim()){
+   const accepted=await confirmChoice("رسالة بدون موضوع",at?"هل تريد جدولة الرسالة بدون كتابة موضوع؟":"هل تريد إرسال الرسالة بدون كتابة موضوع؟",at?"جدولة":"إرسال");
+   if(!accepted||draft!==d||d.busy)return;
+ }
  d.busy=true;const scope=user.scope;
  const payload={to:d.to,cc:d.cc,subject:d.subject,text:d.text,rich:d.rich,files:d.files,draftId:d.draftId,inReplyTo:d.inReplyTo,key:crypto.randomUUID()};
  if(at){
@@ -850,10 +933,10 @@ function account(){
  <button class="choice" data-c="shareInstall">${icon("share")} مشاركة رابط التثبيت</button>
  <button class="choice" data-c="install">${icon("phone")} إضافة إلى الشاشة الرئيسية</button>
  <button class="choice danger" data-c="logout">${icon("sign")}${demo?"إنهاء المعاينة":"تسجيل الخروج"}</button>`);
- addDeveloperCredit(modal);
+ addDeveloperCredit(modal.querySelector(".dialogContent"));
 }
 async function installApp(){
- if(install){const choice=install;install=null;modal.close();await choice.prompt();return}
+ if(install){const choice=install;install=null;closePopup();await choice.prompt();return}
  if(matchMedia("(display-mode: standalone)").matches||navigator.standalone){msg("سما ميل مثبت على جوالك.");return}
  popup("إضافة سما ميل",`<div class="guide">${phoneIcon}<b>على الآيفون</b><p>افتح الرابط في سفاري واضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» ثم «إضافة».</p><b>على أندرويد</b><p>من قائمة Chrome اختر «التثبيت وإنشاء اختصار» ثم «تثبيت»، أو «إضافة إلى الشاشة الرئيسية» حسب إصدار المتصفح.</p></div>`);
 }
@@ -867,8 +950,9 @@ function choose(f){
 }
 async function logout(){
  if(demo)return location.replace("/mail");
- if(queue.length&&!confirm("هناك رسائل في الصادر. عند الخروج ستفقد نسخها على هذا الجهاز. هل تريد الخروج؟"))return;
- const old=user?.scope;validation++;modal.close();cover(true);
+ if(queue.length&&!await confirmChoice("تسجيل الخروج","هناك رسائل في الصادر. ستفقد نسخها على هذا الجهاز عند الخروج. هل تريد المتابعة؟","خروج",true))return;
+ if(!user)return;
+ const old=user?.scope;validation++;closePopup();cover(true);
  try{await api("logout");sharedTabs?.postMessage({type:"out",scope:old});await forgetDevice(old,true).catch(()=>{});reset("تم تسجيل الخروج.")}
  catch{if(old===user?.scope){reset("تعذّر تأكيد الخروج. أعد الاتصال وسجّل الخروج.");mount.innerHTML='<div class="startup"><h2>لم يكتمل تسجيل الخروج</h2><button class="main" data-c="retryLogout">إعادة المحاولة</button></div>';user={scope:old};scene="retryLogout"}}
  finally{cover(false)}
@@ -878,7 +962,8 @@ document.addEventListener("click",async event=>{
  const cmd=el.dataset.c,i=Number(el.dataset.id);
  try{
  switch(cmd){
-  case "close":modal.close();break;
+  case "close":closePopup();break;
+  case "approveChoice":if(resolveChoice)closePopup(true);break;
   case "eye":{const pwd=$("credentials").elements.password;pwd.type=pwd.type==="text"?"password":"text";el.setAttribute("aria-label",pwd.type==="text"?"إخفاء كلمة المرور":"إظهار كلمة المرور");break}
   case "me":account();break;
   case "bell":bellPanel();break;
@@ -889,7 +974,7 @@ document.addEventListener("click",async event=>{
   case "install":await installApp();break;
   case "folder":choose(el.dataset.id);break;
   case "filter":popup("عرض الرسائل",["","unread","starred"].map((name,k)=>`<button class="choice" data-c="pick" data-id="${name}">${["كل الرسائل","غير المقروءة","المميزة بنجمة"][k]}${filter===name?icon("check"):""}</button>`).join(""));break;
-  case "pick":modal.close();switchView(folder,query,el.dataset.id);break;
+  case "pick":closePopup();switchView(folder,query,el.dataset.id);break;
   case "quick":if(filter!==el.dataset.value)switchView(folder,query,el.dataset.value);break;
   case "clear":switchView(folder);break;
   case "arrival":notice();break;
@@ -909,7 +994,7 @@ document.addEventListener("click",async event=>{
   case "forward":case "reply":case "edit":case "write":el.disabled=true;await write(cmd==="write"?"new":cmd);break;
   case "unread":case "star":el.disabled=true;await flag(cmd==="star"?"starred":"unread");break;
   case "download":el.disabled=true;await download(i);break;
-  case "save":modal.close();await submit(true);break;
+  case "save":closePopup();await submit(true);break;
   case "schedule":pickSchedule();break;
   case "quickTime":setScheduleTime(el.dataset.when);break;
   case "changeJob":case "cancelJob":case "retryJob":await handleJob(el,cmd);break;
@@ -919,15 +1004,17 @@ document.addEventListener("click",async event=>{
   case "cc":$("cc").hidden=false;$("letter").elements.cc.focus();break;
   case "editFailed":{
     const d=queue[i];if(!d||d.busy)return;
-    if((d.status===errors.uncertain||d.status===errors.duplicate)&&!confirm("قد تكون الرسالة وصلت بالفعل. هل راجعت المرسلة وتريد فتح نسخة للتعديل؟"))return;
-    queue.splice(i,1);await write("resume",d);break;
+    if((d.status===errors.uncertain||d.status===errors.duplicate)&&!await confirmChoice("مراجعة الرسالة","قد تكون الرسالة وصلت بالفعل. راجع المرسلة قبل فتح نسخة للتعديل.","فتح نسخة"))return;
+    const slot=queue.indexOf(d);
+    if(slot<0||!user)return;
+    queue.splice(slot,1);await write("resume",d);break;
   }
-  case "remove":if(!queue[i]?.busy){queue.splice(i,1);modal.close();finished()}break;
+  case "remove":if(!queue[i]?.busy){queue.splice(i,1);closePopup();finished()}break;
  }
  }catch(e){msg(safeError(e))}
  finally{if(cmd!=="more")el.disabled=false}
 });
-window.addEventListener("popstate",()=>{if(scene==="compose"||scene==="read"||scene==="opening"){wantBack();if(scene==="compose")navigate()}});
+window.addEventListener("popstate",()=>{if(modal.open){closePopup();if(["compose","read","opening"].includes(scene))navigate();return}if(scene==="compose"||scene==="read"||scene==="opening"){wantBack();if(scene==="compose")navigate()}});
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();install=event});
 function showArrival(){
  const banner=$("arrival");
@@ -941,7 +1028,7 @@ function notice(){
  }
 }
 function cover(on,failed=false){
- if(failed&&modal.open)modal.close();
+ if(failed&&modal.open)closePopup();
  document.body.classList.toggle("locked",on);
  $("guard").hidden=!on;
  $("retry").hidden=!failed;
@@ -961,7 +1048,11 @@ async function recheck(){
    }
    cover(false);
    if(user.mustChange)return;
-   if(update&&scene==="list"&&!$("threads").scrollTop)refresh(false,true,onInbox()?r.inboxRequest:null);
+   if(update&&scene==="list"&&!$("threads").scrollTop){
+     // The resume response may already contain a fresh live first page.
+     const fresh=inbox&&onInbox()&&r.cached?.live&&r.cached.age<8000&&!pendingNew&&!flagging.size&&!seenWrites.size;
+     refresh(false,true,fresh?Promise.resolve({ok:true,...r.cached}):onInbox()?r.inboxRequest:null);
+   }
    else if(scene==="list")readAhead();
    if(!bellBusy&&(Date.now()-bellChecked>90000||alertsAvailable()&&Notification.permission!==lastPermission))checkBell();
  }catch(e){
@@ -1197,18 +1288,21 @@ function release(){
 function shareInstall(){
  const url=location.origin+"/mail/install";
  if(navigator.share)return navigator.share({title:"سما ميل",text:"ثبّت سما ميل لفتح بريدك في مركز سما سكان.",url}).catch(e=>{if(e.name!=="AbortError")msg("افتح صفحة التثبيت لمشاركة الرابط.")});
- if(navigator.clipboard)return navigator.clipboard.writeText(url).then(()=>{modal.close();msg("تم نسخ رابط التثبيت")}).catch(()=>msg("افتح صفحة التثبيت لمشاركة الرابط."));
+ if(navigator.clipboard)return navigator.clipboard.writeText(url).then(()=>{closePopup();msg("تم نسخ رابط التثبيت")}).catch(()=>msg("افتح صفحة التثبيت لمشاركة الرابط."));
  popup("رابط تثبيت سما ميل",'<p>اضغط مطوّلًا على الرابط لنسخه ومشاركته مع الفريق.</p><a dir="ltr" class="how" href="/mail/install">'+esc(url)+'</a>');
 }
 
 async function boot(){
+ window.samaBootClaimed=true;
+ const initial=window.samaStartup;
+ delete window.samaStartup;
  if("serviceWorker" in navigator&&!demo){
   swReady=navigator.serviceWorker.register("/mail/sw.js",{scope:"/mail",updateViaCache:"none"}).then(()=>navigator.serviceWorker.ready);
   swReady.catch(()=>{});
  }
  if(demo)return enter({display:"حساب تجريبي",address:"mail@example.com",scope:"demo",expires:Date.now()+3600000});
  try{
-  const start=await api("me",{inbox:true,quick:true});
+  const start=await api("me",{inbox:true,quick:true},initial);
   if(!scene)enter(start.profile,start);
  }catch(e){if(!scene)login(e.message==="credentials"?"":safeError(e))}
 }
